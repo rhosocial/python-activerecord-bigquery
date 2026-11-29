@@ -88,12 +88,42 @@ jobs:
         feature:
           - adapters
           - backend
-          - basic
+          - basic/bulk_crud
+          - basic/crud
+          - basic/crud_composite_pk
+          - basic/events
+          - basic/expressions
+          - basic/field_generation
+          - basic/fields
+          - basic/nopk
+          - basic/readonly
+          - basic/transaction
+          - basic/type_adapter
+          - basic/types
+          - basic/types_complex
+          - basic/types_long_content
           - cli_contracts
           - cte
           - ddl
           - logging
-          - query
+          - query/aggregate
+          - query/basic
+          - query/bigquery
+          - query/connection
+          - query/core
+          - query/cross_schema
+          - query/eager_loading
+          - query/error_handling
+          - query/joins
+          - query/json
+          - query/logging
+          - query/optimization
+          - query/range_queries
+          - query/special
+          - query/typed_column
+          - query/window_functions
+          - query/worker
+          - query/relation
           - query_integration
           - setop
     steps:
