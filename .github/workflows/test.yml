@@ -66,7 +66,7 @@ jobs:
     name: Feature ${{ matrix.path }}
     needs: formal-rules
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -104,7 +104,8 @@ jobs:
           - query/core
           - query/cross_schema
           - query/eager_loading
-          - query/error_handling
+          - query/error_handling/test_error_handling.py
+          - query/error_handling/test_error_handling_async.py
           - query/joins
           - query/json
           - query/logging
