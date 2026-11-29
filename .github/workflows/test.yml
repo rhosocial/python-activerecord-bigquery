@@ -67,6 +67,18 @@ jobs:
     needs: formal-rules
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Declarative service: GitHub creates and destroys the container for each
+    # job, exactly like the other database backends. The emulator takes its
+    # project and dataset from environment variables.
+    services:
+      bigquery:
+        image: ghcr.io/goccy/bigquery-emulator:latest
+        env:
+          BIGQUERY_EMULATOR_PROJECT: test
+          BIGQUERY_EMULATOR_DATASET: test_dataset
+        ports:
+          - 9050:9050
+          - 9060:9060
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -143,12 +155,8 @@ jobs:
           pip install -r requirements-test.txt
           pip install -e . --no-deps
 
-      - name: Start BigQuery emulator
+      - name: Wait for BigQuery emulator
         run: |
-          docker run -d --name bq-emulator \
-            -p 9050:9050 -p 9060:9060 \
-            ghcr.io/goccy/bigquery-emulator:latest \
-            --project=test --dataset=test_dataset
           for _ in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:9050/ || true)
             if [ -n "$code" ] && [ "$code" != "000" ]; then
