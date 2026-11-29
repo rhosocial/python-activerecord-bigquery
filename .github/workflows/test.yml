@@ -85,47 +85,50 @@ jobs:
         # One job per first-level feature directory. The suite's fixtures
         # create tables once per session and truncate between tests, so a
         # whole feature directory runs in one process against one emulator.
+        # basic and query are split into three balanced groups each; all
+        # other first-level directories stay as a single job. Each group is
+        # an explicit pytest target list injected by the run step.
         feature:
           - adapters
           - backend
-          - basic/bulk_crud
-          - basic/crud
-          - basic/crud_composite_pk
-          - basic/events
-          - basic/expressions
-          - basic/field_generation
-          - basic/fields
-          - basic/nopk
-          - basic/readonly
-          - basic/transaction
-          - basic/type_adapter
-          - basic/types
-          - basic/types_complex
-          - basic/types_long_content
+          - basic-1
+          - basic-2
+          - basic-3
           - cli_contracts
           - cte
           - ddl
           - logging
-          - query/aggregate
-          - query/basic
-          - query/bigquery
-          - query/connection
-          - query/core
-          - query/cross_schema
-          - query/eager_loading
-          - query/error_handling
-          - query/joins
-          - query/json
-          - query/logging
-          - query/optimization
-          - query/range_queries
-          - query/special
-          - query/typed_column
-          - query/window_functions
-          - query/worker
-          - query/relation
+          - query-1
+          - query-2
+          - query-3
           - query_integration
           - setop
+        include:
+          # Three roughly equal groups by collected test count:
+          # basic 1=203, 2=190, 3=187; query 1=430, 2=446, 3=426.
+          - feature: basic-1
+            targets: >-
+              basic/bulk_crud basic/crud_composite_pk basic/events
+              basic/expressions basic/type_adapter basic/types
+          - feature: basic-2
+            targets: >-
+              basic/crud basic/field_generation basic/fields
+              basic/nopk basic/readonly basic/types_complex
+          - feature: basic-3
+            targets: >-
+              basic/transaction basic/types_long_content
+          - feature: query-1
+            targets: >-
+              query/aggregate query/basic query/bigquery query/connection
+              query/core query/cross_schema query/error_handling
+          - feature: query-2
+            targets: >-
+              query/eager_loading query/joins query/json query/logging
+              query/optimization query/range_queries query/special
+          - feature: query-3
+            targets: >-
+              query/typed_column query/window_functions query/worker
+              query/relation
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -161,7 +164,15 @@ jobs:
           BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
           BIGQUERY_ACTIVE_SCENARIOS: bigquery_emulator
         run: |
-          python -m pytest "tests/rhosocial/activerecord_bigquery_test/feature/${{ matrix.feature }}" \
+          targets="${{ matrix.targets }}"
+          if [ -z "$targets" ]; then
+            targets="${{ matrix.feature }}"
+          fi
+          paths=""
+          for name in $targets; do
+            paths="$paths tests/rhosocial/activerecord_bigquery_test/feature/$name"
+          done
+          python -m pytest $paths \
             -q -p no:warnings -o asyncio_mode=auto \
             --cov=rhosocial.activerecord.backend.impl.bigquery \
             --cov-branch --cov-report=xml:coverage.xml
