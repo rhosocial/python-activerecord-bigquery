@@ -1,0 +1,1 @@
+{"kind":"bigquery_table_list_query_statement","params":{"schema":"x","catalog":null,"include_views":true,"include_system":false,"table_type":null}}
