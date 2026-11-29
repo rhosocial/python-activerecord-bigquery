@@ -1,0 +1,1 @@
+{"kind":"bigquery_partition_decorated_table","params":{"name":"t","partition":"20260101","catalog_name":null,"schema_name":null}}

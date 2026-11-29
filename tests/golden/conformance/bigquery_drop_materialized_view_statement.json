@@ -1,0 +1,1 @@
+{"kind":"bigquery_drop_materialized_view_statement","params":{"view":{"kind":"column","params":{"name":"x","table":null,"alias":null,"schema_name":null,"name_need_quote":true,"alias_need_quote":true,"schema_need_quote":true,"table_need_quote":true}},"if_exists":false,"cascade":false,"restrict":false}}
