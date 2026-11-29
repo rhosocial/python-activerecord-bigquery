@@ -20,8 +20,6 @@ permissions:
 env:
   # rhosocial-activerecord and rhosocial-activerecord-testsuite dev releases are
   # not published to PyPI; install them from git.
-  # Install the migration feature branches of core and testsuite so CI verifies
-  # this backend against the refactored suggestion protocol, not a stale release.
   CORE_PKG: "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"
   TESTSUITE_PKG: "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
 
@@ -43,26 +41,49 @@ jobs:
           pip install "$CORE_PKG" "$TESTSUITE_PKG"
           pip install -r requirements.txt
           pip install -r requirements-test.txt
-
-      - name: Install package
-        run: |
           pip install -e . --no-deps
 
       - name: Formal rules contracts
-        # Isolated from the emulator-backed suite: these are pure source and
-        # contract assertions and must not depend on any database or scenario.
+        # Pure source and signature assertions: no emulator and no dataset.
+        env:
+          PYTHONPATH: src:tests
         run: |
-          export PYTHONPATH=src:tests
-          python -m pytest tests/rhosocial/activerecord_bigquery_test/feature/rules -q -p no:warnings
+          python -m pytest tests/rhosocial/activerecord_bigquery_test/feature/rules \
+            -q -p no:warnings \
+            --cov=rhosocial.activerecord.backend.impl.bigquery \
+            --cov-branch --cov-report=xml:coverage-rules.xml
 
-  test:
-    name: Backend suite (single emulator)
+      - name: Upload coverage
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-rules.xml
+          flags: unittests
+          name: codecov-bigquery-rules
+          fail_ci_if_error: false
+
+  feature:
+    name: Feature ${{ matrix.feature }}
     needs: formal-rules
     runs-on: ubuntu-latest
-    # One emulator, one process, whole suite. The shared suite's topic
-    # conftests recreate their tables before every test, so parallel shards
-    # and per-file container restarts only added cost.
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        # One job per feature subdirectory, one emulator per job. Each job
+        # writes its own coverage XML; Codecov merges all uploads by commit.
+        feature:
+          - adapters
+          - backend
+          - basic
+          - cli_contracts
+          - cte
+          - ddl
+          - logging
+          - query
+          - query_integration
+          - setop
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -77,24 +98,41 @@ jobs:
           pip install "$CORE_PKG" "$TESTSUITE_PKG"
           pip install -r requirements.txt
           pip install -r requirements-test.txt
-
-      - name: Install package
-        run: |
           pip install -e . --no-deps
 
-      - name: Run backend tests with coverage
+      - name: Start BigQuery emulator
         run: |
-          chmod +x tests/run_tests.sh
-          COVERAGE=1 bash tests/run_tests.sh
+          docker run -d --name bq-emulator \
+            -p 9050:9050 -p 9060:9060 \
+            ghcr.io/goccy/bigquery-emulator:latest \
+            --project=test --dataset=test_dataset
+          for _ in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:9050/ || true)
+            if [ -n "$code" ] && [ "$code" != "000" ]; then
+              echo "emulator ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "emulator did not become ready" >&2
+          exit 1
+
+      - name: Run ${{ matrix.feature }} tests with coverage
         env:
           PYTHONPATH: tests
-          BIGQUERY_EMULATOR_PORT: 9050
+          BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
+          BIGQUERY_ACTIVE_SCENARIOS: bigquery_emulator
+        run: |
+          python -m pytest "tests/rhosocial/activerecord_bigquery_test/feature/${{ matrix.feature }}" \
+            -q -p no:warnings -o asyncio_mode=auto \
+            --cov=rhosocial.activerecord.backend.impl.bigquery \
+            --cov-branch --cov-report="xml:coverage-${{ matrix.feature }}.xml"
 
-      - name: Upload coverage to Codecov
+      - name: Upload coverage
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
-          flags: unittests,python-3.14
-          name: codecov-bigquery-3.14
+          files: ./coverage-${{ matrix.feature }}.xml
+          flags: unittests
+          name: codecov-bigquery-${{ matrix.feature }}
           fail_ci_if_error: false
