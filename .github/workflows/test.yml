@@ -63,27 +63,69 @@ jobs:
           fail_ci_if_error: false
 
   feature:
-    name: Feature ${{ matrix.feature }}
+    name: Feature ${{ matrix.path }}
     needs: formal-rules
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
-        # One job per feature subdirectory, one emulator per job. Each job
-        # writes its own coverage XML; Codecov merges all uploads by commit.
-        feature:
+        # One job per test directory, one emulator per job. Large feature
+        # groups are split to their own subdirectories so each job stays
+        # small. Each job writes a coverage XML and Codecov merges by commit.
+        path:
           - adapters
           - backend
-          - basic
           - cli_contracts
           - cte
           - ddl
           - logging
-          - query
           - query_integration
           - setop
+          - basic/bulk_crud
+          - basic/crud
+          - basic/crud_composite_pk
+          - basic/events
+          - basic/expressions
+          - basic/field_generation
+          - basic/fields
+          - basic/nopk
+          - basic/readonly
+          - basic/transaction
+          - basic/type_adapter
+          - basic/types
+          - basic/types_complex
+          - basic/types_long_content
+          - query/aggregate
+          - query/basic
+          - query/bigquery
+          - query/connection
+          - query/core
+          - query/cross_schema
+          - query/eager_loading
+          - query/error_handling
+          - query/joins
+          - query/json
+          - query/logging
+          - query/optimization
+          - query/range_queries
+          - query/special
+          - query/typed_column
+          - query/window_functions
+          - query/worker
+          - query/relation/base
+          - query/relation/boundary
+          - query/relation/cache
+          - query/relation/core
+          - query/relation/derived
+          - query/relation/descriptors
+          - query/relation/eager_loading
+          - query/relation/integration
+          - query/relation/legacy
+          - query/relation/modifiers
+          - query/relation/ordering
+          - query/relation/validation
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -117,22 +159,22 @@ jobs:
           echo "emulator did not become ready" >&2
           exit 1
 
-      - name: Run ${{ matrix.feature }} tests with coverage
+      - name: Run ${{ matrix.path }} tests with coverage
         env:
           PYTHONPATH: tests
           BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
           BIGQUERY_ACTIVE_SCENARIOS: bigquery_emulator
         run: |
-          python -m pytest "tests/rhosocial/activerecord_bigquery_test/feature/${{ matrix.feature }}" \
+          python -m pytest "tests/rhosocial/activerecord_bigquery_test/feature/${{ matrix.path }}" \
             -q -p no:warnings -o asyncio_mode=auto \
             --cov=rhosocial.activerecord.backend.impl.bigquery \
-            --cov-branch --cov-report="xml:coverage-${{ matrix.feature }}.xml"
+            --cov-branch --cov-report=xml:coverage.xml
 
       - name: Upload coverage
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage-${{ matrix.feature }}.xml
+          files: ./coverage.xml
           flags: unittests
-          name: codecov-bigquery-${{ matrix.feature }}
+          name: codecov-bigquery-${{ matrix.path }}
           fail_ci_if_error: false
