@@ -1,6 +1,7 @@
 """BigQuery synchronous backend implementation."""
 import builtins
 import logging
+import os
 from typing import Any, Dict, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.base import StorageBackend
@@ -28,6 +29,11 @@ from ..config import BigQueryConnectionConfig
 from ..dialect import BigQueryDialect
 from ..transaction import BigQueryTransactionManager
 from .qualified_names import BigQueryQualifiedNameMixin
+
+# One read timeout for every REST call. A stalled emulator used to hold a
+# teardown for 120s, leaving tables behind so the next CREATE collided and
+# every following teardown stalled again. Short, overridable for real GCP.
+_READ_TIMEOUT = float(os.environ.get("BIGQUERY_READ_TIMEOUT", "20"))
 
 
 class ExecutionSummaryCursor:
@@ -873,7 +879,7 @@ class BigQueryBackend(
             request["parameterMode"] = "POSITIONAL"
 
         start = _time.perf_counter()
-        response = session.post(url, json=request, timeout=(10, 120))
+        response = session.post(url, json=request, timeout=(10, _READ_TIMEOUT))
         duration = _time.perf_counter() - start
         body = response.json()
         if response.status_code != 200 or body.get("error"):
@@ -898,7 +904,7 @@ class BigQueryBackend(
                 job_project = job_ref.get("projectId", project)
                 page_url = f"{endpoint}/bigquery/v2/projects/{job_project}/queries/{job_id}"
                 page = session.get(page_url, params={"pageToken": page_token, "maxResults": 10000},
-                                   timeout=(10, 120))
+                                   timeout=(10, _READ_TIMEOUT))
                 pbody = page.json()
                 if page.status_code != 200:
                     message = (pbody.get("error") or {}).get("message") or page.text
