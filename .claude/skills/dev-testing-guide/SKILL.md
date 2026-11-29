@@ -42,39 +42,62 @@ actually driven.
 
 ## 2. Ask how the environment was prepared
 
-A usable environment needs all of:
+A backend is not standalone: it depends on core (`python-activerecord`) and on
+the shared testsuite. Both must come from **local paths**, not PyPI — extras
+only name bare packages, and a published release may be older than the branch
+being developed against. A mismatch usually appears as a missing module or a
+dependency-resolution conflict, not as a clear error.
 
-- a virtualenv with the project installed editable (`.venv3.14` by default);
+A usable environment needs:
+
+- a virtualenv (`.venv3.14` by default), created with `py -3.14 -m venv
+  .venv3.14` on Windows or `python3.14 -m venv .venv3.14` on POSIX;
+- core installed editable **first**, then the backend itself, then testsuite —
+  installing the backend before core can pull an older core from the index and
+  fail on version floors;
 - `PYTHONPATH` containing **both** `src` and `tests` — the `tests` half makes
   `providers/registry.py` importable; without it collection fails;
-- the testsuite installed from the local path, not from PyPI, because extras
-  only name a bare package and may pull an older release;
-- the database driver for the backend under test;
-- `pytest-benchmark`, but only for the benchmark class — it comes from the dev
-  requirements (`-e ".[dev]"`), not from a bare `-e .`. Without it the
-  `benchmark` fixture does not exist and benchmark collection fails.
+- the database driver for this backend;
+- `pytest-benchmark`, only for the benchmark class, from dev requirements.
+
+Paths depend on where the work happens:
+
+| Location | core | testsuite |
+|---|---|---|
+| repository root | `../python-activerecord` | `../python-activerecord-testsuite` |
+| `.worktree/<branch>/` | `../../../python-activerecord/.worktree/<branch>` | `../../../python-activerecord-testsuite` |
+
+A worktree is three levels below the organisation directory. A wrong depth
+does not fail parsing — it reports "Distribution not found". Resolve the path
+before installing.
 
 Ask which shell is actually in use — Windows 11 + PowerShell 7, Ubuntu, or
-macOS — and give setup commands for that shell, never for all three at once.
+macOS — and give commands for that shell, never for all three at once.
 
 ```bash
-# Ubuntu / macOS (bash)
-python3.14 -m venv .venv3.14                 # or a pyenv-installed interpreter
+# Ubuntu / macOS (bash), from a worktree
+python3.14 -m venv .venv3.14
 source .venv3.14/bin/activate
 export PYTHONPATH=src:tests
-python -m pip install -e . -e ../python-activerecord-testsuite
+python -m pip install -e ../../../python-activerecord/.worktree/<branch>
+python -m pip install -e ".[test,dev]"
+python -m pip install -e ../../../python-activerecord-testsuite
 ```
 
 ```powershell
-# Windows 11 / PowerShell 7
+# Windows 11 / PowerShell 7, from a worktree
 py -3.14 -m venv .venv3.14
 .\.venv3.14\Scripts\Activate.ps1
 $env:PYTHONPATH="src;tests"
-python -m pip install -e . -e ../python-activerecord-testsuite
+# worktree venvs are uv-managed and have no pip:
+uv pip install --python .venv3.14 -e ../../../python-activerecord/.worktree/<branch>
+uv pip install --python .venv3.14 -e ".[test,dev]"
+uv pip install --python .venv3.14 -e ../../../python-activerecord-testsuite
 ```
 
-If the user has not prepared the environment, give the right block and wait.
-Do not silently work around a missing driver by stubbing it.
+Substitute the real branch and paths. If the user has not prepared the
+environment, give the right block and wait. Do not silently work around a
+missing driver by stubbing it.
 
 Health check, platform-neutral:
 
