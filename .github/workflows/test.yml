@@ -101,7 +101,12 @@ jobs:
           - basic/events
           - basic/expressions
           - basic/field_generation
-          - basic/fields
+          - basic/fields/test_derived_field_basic.py
+          - basic/fields/test_derived_field_basic_async.py
+          - basic/fields/test_example_basic_fixtures.py
+          - basic/fields/test_example_basic_fixtures_async.py
+          - basic/fields/test_field_column_mapping.py
+          - basic/fields/test_field_column_mapping_async.py
           - basic/nopk
           - basic/readonly
           - basic/transaction
@@ -115,7 +120,18 @@ jobs:
           - query/connection
           - query/core
           - query/cross_schema
-          - query/eager_loading
+          - query/eager_loading/test_eager_loading_caching.py
+          - query/eager_loading/test_eager_loading_caching_async.py
+          - query/eager_loading/test_eager_loading_nested.py
+          - query/eager_loading/test_eager_loading_nested_async.py
+          - query/eager_loading/test_eager_loading_scenarios.py
+          - query/eager_loading/test_eager_loading_scenarios_async.py
+          - query/eager_loading/test_eager_loading_with_all.py
+          - query/eager_loading/test_eager_loading_with_all_async.py
+          - query/eager_loading/test_eager_loading_with_modifier.py
+          - query/eager_loading/test_eager_loading_with_modifier_async.py
+          - query/eager_loading/test_eager_loading_with_one.py
+          - query/eager_loading/test_eager_loading_with_one_async.py
           - query/error_handling/test_error_handling.py
           - query/error_handling/test_error_handling_async.py
           - query/joins
