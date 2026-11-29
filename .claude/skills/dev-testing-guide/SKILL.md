@@ -108,6 +108,16 @@ python -m pytest --collect-only -q
 On Windows, `./scripts/dev.ps1 doctor` performs the same checks and resolves
 the virtualenv and `PYTHONPATH` for you (§6).
 
+### Database environment
+
+Local and CI runs use the emulator declared in
+`tests/config/bigquery_scenarios.yaml` (an HTTP endpoint such as
+`http://localhost:9050`). Start it before the suite; it is the only scenario
+that can actually connect in those runs. If you add a real-GCP scenario, give
+it real credentials and disable anonymous access — the emulator cannot
+represent every production behaviour, so a green emulator run is not proof
+that the SQL works on BigQuery. Prefer a real instance for final validation.
+
 ## 3. Scope and budget — suggestions, not limits
 
 Ask the user how much to run. All of these are valid choices:
