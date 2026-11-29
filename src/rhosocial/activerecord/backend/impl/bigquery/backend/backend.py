@@ -834,8 +834,18 @@ class BigQueryBackend(
     def _rest_session(cls):
         if cls._REST_SESSION is None:
             import requests
+            from requests.adapters import HTTPAdapter
 
-            cls._REST_SESSION = requests.Session()
+            session = requests.Session()
+            # The emulator closes idle keep-alive connections. A shared pooled
+            # connection then comes back as ConnectionResetError(10054), which
+            # requests retries three times with backoff before surfacing. A
+            # fresh connection per call costs ~1ms on loopback and removes the
+            # whole failure cascade. No retries on a single-use connection.
+            session.headers["Connection"] = "close"
+            session.mount("http://", HTTPAdapter(max_retries=0))
+            session.mount("https://", HTTPAdapter(max_retries=0))
+            cls._REST_SESSION = session
         return cls._REST_SESSION
 
     def _execute_via_rest(self, sql: str, params: Optional[Tuple], is_select: bool,
