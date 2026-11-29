@@ -63,13 +63,12 @@ jobs:
           fail_ci_if_error: false
 
   feature:
-    name: Feature ${{ matrix.path }}
+    name: Feature ${{ matrix.feature }}
     needs: formal-rules
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Declarative service: GitHub creates and destroys the container for each
-    # job, exactly like the other database backends. The emulator takes its
-    # project and dataset from environment variables.
+    # job, exactly like the other database backends.
     services:
       bigquery:
         image: ghcr.io/goccy/bigquery-emulator:latest
@@ -83,78 +82,20 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        # One job per test directory, one emulator per job. Large feature
-        # groups are split to their own subdirectories so each job stays
-        # small. Each job writes a coverage XML and Codecov merges by commit.
-        path:
+        # One job per first-level feature directory. The suite's fixtures
+        # create tables once per session and truncate between tests, so a
+        # whole feature directory runs in one process against one emulator.
+        feature:
           - adapters
           - backend
+          - basic
           - cli_contracts
           - cte
           - ddl
           - logging
+          - query
           - query_integration
           - setop
-          - basic/bulk_crud
-          - basic/crud
-          - basic/crud_composite_pk
-          - basic/events
-          - basic/expressions
-          - basic/field_generation
-          - basic/fields/test_derived_field_basic.py
-          - basic/fields/test_derived_field_basic_async.py
-          - basic/fields/test_example_basic_fixtures.py
-          - basic/fields/test_example_basic_fixtures_async.py
-          - basic/fields/test_field_column_mapping.py
-          - basic/fields/test_field_column_mapping_async.py
-          - basic/nopk
-          - basic/readonly
-          - basic/transaction
-          - basic/type_adapter
-          - basic/types
-          - basic/types_complex
-          - basic/types_long_content
-          - query/aggregate
-          - query/basic
-          - query/bigquery
-          - query/connection
-          - query/core
-          - query/cross_schema
-          - query/eager_loading/test_eager_loading_caching.py
-          - query/eager_loading/test_eager_loading_caching_async.py
-          - query/eager_loading/test_eager_loading_nested.py
-          - query/eager_loading/test_eager_loading_nested_async.py
-          - query/eager_loading/test_eager_loading_scenarios.py
-          - query/eager_loading/test_eager_loading_scenarios_async.py
-          - query/eager_loading/test_eager_loading_with_all.py
-          - query/eager_loading/test_eager_loading_with_all_async.py
-          - query/eager_loading/test_eager_loading_with_modifier.py
-          - query/eager_loading/test_eager_loading_with_modifier_async.py
-          - query/eager_loading/test_eager_loading_with_one.py
-          - query/eager_loading/test_eager_loading_with_one_async.py
-          - query/error_handling/test_error_handling.py
-          - query/error_handling/test_error_handling_async.py
-          - query/joins
-          - query/json
-          - query/logging
-          - query/optimization
-          - query/range_queries
-          - query/special
-          - query/typed_column
-          - query/window_functions
-          - query/worker
-          - query/relation/base
-          - query/relation/boundary
-          - query/relation/cache
-          - query/relation/core
-          - query/relation/derived
-          - query/relation/descriptors
-          - query/relation/eager_loading
-          - query/relation/integration
-          - query/relation/legacy
-          - query/relation/modifiers
-          - query/relation/ordering
-          - query/relation/validation
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -184,13 +125,13 @@ jobs:
           echo "emulator did not become ready" >&2
           exit 1
 
-      - name: Run ${{ matrix.path }} tests with coverage
+      - name: Run ${{ matrix.feature }} tests with coverage
         env:
           PYTHONPATH: tests
           BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
           BIGQUERY_ACTIVE_SCENARIOS: bigquery_emulator
         run: |
-          python -m pytest "tests/rhosocial/activerecord_bigquery_test/feature/${{ matrix.path }}" \
+          python -m pytest "tests/rhosocial/activerecord_bigquery_test/feature/${{ matrix.feature }}" \
             -q -p no:warnings -o asyncio_mode=auto \
             --cov=rhosocial.activerecord.backend.impl.bigquery \
             --cov-branch --cov-report=xml:coverage.xml
@@ -201,5 +142,5 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.xml
           flags: unittests
-          name: codecov-bigquery-${{ matrix.path }}
+          name: codecov-bigquery-${{ matrix.feature }}
           fail_ci_if_error: false
