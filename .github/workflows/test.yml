@@ -80,7 +80,7 @@ jobs:
           - 9060:9060
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 14
       matrix:
         # One job per first-level feature directory. The suite's fixtures
         # create tables once per session and truncate between tests, so a
