@@ -161,8 +161,12 @@ jobs:
           for name in $targets; do
             paths="$paths tests/rhosocial/activerecord_bigquery_test/feature/$name"
           done
+          # Like the other database backends: xdist workers, each using its
+          # own dataset (the scenario derives the dataset name from the test
+          # directory). --dist=loadgroup keeps shared-dataset tests together.
           python -m pytest $paths \
             -q -p no:warnings -o asyncio_mode=auto \
+            -n 8 --dist=loadgroup \
             --cov=rhosocial.activerecord.backend.impl.bigquery \
             --cov-branch --cov-report=xml:coverage.xml
 
