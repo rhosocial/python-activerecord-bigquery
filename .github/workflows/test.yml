@@ -58,12 +58,12 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage-rules.xml
-          flags: unittests
+          flags: unittests,python-3.14
           name: codecov-bigquery-rules
           fail_ci_if_error: false
 
   feature:
-    name: Feature ${{ matrix.feature }}
+    name: Run tests with Python 3.14 / Feature ${{ matrix.feature }}
     needs: formal-rules
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -147,7 +147,7 @@ jobs:
           echo "emulator did not become ready" >&2
           exit 1
 
-      - name: Run ${{ matrix.feature }} tests with coverage
+      - name: Run ${{ matrix.feature }} tests
         env:
           PYTHONPATH: tests
           BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
@@ -168,13 +168,13 @@ jobs:
             -q -p no:warnings -o asyncio_mode=auto \
             -n 8 --dist=loadgroup \
             --cov=rhosocial.activerecord.backend.impl.bigquery \
-            --cov-branch --cov-report=xml:coverage.xml
+            --cov-branch --cov-report=xml:coverage-${{ replace(matrix.feature, '/', '_') }}.xml
 
       - name: Upload coverage
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
-          flags: unittests
-          name: codecov-bigquery-${{ matrix.feature }}
+          files: ./coverage-${{ replace(matrix.feature, '/', '_') }}.xml
+          flags: unittests,python-3.14,bigquery-${{ replace(matrix.feature, '/', '_') }}
+          name: codecov-bigquery-${{ replace(matrix.feature, '/', '_') }}
           fail_ci_if_error: false
