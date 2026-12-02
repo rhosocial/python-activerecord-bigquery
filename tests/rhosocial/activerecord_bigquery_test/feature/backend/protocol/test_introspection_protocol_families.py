@@ -3,10 +3,12 @@
 
 Core's ``a013d5d4`` split the single ``IntrospectionSupport`` protocol into
 four families -- structure, operational statistics, data profiling and DDL
-extraction -- each with an async twin, and deleted
-``supports_partition_info``. The old name must not survive here as an alias,
-and this dialect's duplicate partition switch must not survive either: the
-surviving switch is ``supports_partition_metadata_introspection`` in
+extraction -- and deleted ``supports_partition_info``. Each family was
+introduced with an async twin; the dialect refactor later deleted those twins
+because they declared exactly the members of their sync counterpart and so
+divided nothing. The old names must not survive here as aliases, and this
+dialect's duplicate partition switch must not survive either: the surviving
+switch is ``supports_partition_metadata_introspection`` in
 ``mixins/partition.py``, which also answered ``True``, so deleting the
 duplicate changed no behaviour.
 """
@@ -35,19 +37,35 @@ from rhosocial.activerecord.backend.impl.bigquery.introspection import (
 )
 
 #: sync protocol name -> the module core declares it in.
+#:
+#: Only the sync families are listed. Core's dialect refactor deleted the async
+#: twins (``AsyncStructureIntrospectionSupport`` and its three siblings) because
+#: they divided nothing: every ``Async*IntrospectionSupport`` declared exactly
+#: the members of its sync counterpart, so the pair reported one capability as
+#: two groups and neither answered a question the other did not. A backend that
+#: still named one would be referring to a class that no longer exists, so the
+#: names are asserted *absent* below rather than asserted importable here.
 FAMILY_MODULES = {
     "StructureIntrospectionSupport": structure,
-    "AsyncStructureIntrospectionSupport": structure,
     "OperationalStatsIntrospectionSupport": operational_stats,
-    "AsyncOperationalStatsIntrospectionSupport": operational_stats,
     "DataProfileIntrospectionSupport": data_profile,
-    "AsyncDataProfileIntrospectionSupport": data_profile,
     "DdlExtractionIntrospectionSupport": ddl_extraction,
-    "AsyncDdlExtractionIntrospectionSupport": ddl_extraction,
 }
 
 #: The retired names, asserted absent rather than assumed gone.
+#:
+#: ``AsyncIntrospectionSupport`` is here because the async twin of the *single*
+#: aggregate protocol was the first async name to go; the four per-family async
+#: twins follow it in ``RETIRED_ASYNC_NAMES``.
 RETIRED_NAMES = ("IntrospectionSupport", "AsyncIntrospectionSupport")
+
+#: The four per-family async twins, deleted with the rest of the async layer.
+RETIRED_ASYNC_NAMES = (
+    "AsyncStructureIntrospectionSupport",
+    "AsyncOperationalStatsIntrospectionSupport",
+    "AsyncDataProfileIntrospectionSupport",
+    "AsyncDdlExtractionIntrospectionSupport",
+)
 
 
 class _BackendStandIn:
@@ -193,6 +211,17 @@ class TestTheFourFamiliesAreImportableAndTheOldNamesAreNot:
 
     @pytest.mark.parametrize("name", RETIRED_NAMES)
     def test_the_old_single_names_are_not_exported(self, name):
+        assert not hasattr(dialect_protocols, name)
+        assert not hasattr(dialect_module, name)
+
+    @pytest.mark.parametrize("name", RETIRED_ASYNC_NAMES)
+    def test_the_async_twin_names_are_not_exported(self, name):
+        """The async twins are gone from the generic layer, not renamed.
+
+        Asserted absent rather than silently dropped from the table above: a
+        backend that re-adds one would be referring to a class core no longer
+        declares, which is the reference this refactor removes.
+        """
         assert not hasattr(dialect_protocols, name)
         assert not hasattr(dialect_module, name)
 

@@ -529,7 +529,8 @@ class BigQueryPartitionMixin(PartitionMixin):
         # ``self`` rather than ``super()`` so the dialect's header guard
         # (OR REPLACE cannot accompany IF NOT EXISTS) runs before core's
         # renderer; ``self.format_create_table_statement`` resolves through
-        # BigQueryCapabilityMixin and then to core's implementation.
+        # BigQueryTableMixin (``mixins/ddl_table.py``) and then to core's
+        # implementation.
         sql, params = self.format_create_table_statement(expr)
         clause = expr.partition_by
         if clause is not None:

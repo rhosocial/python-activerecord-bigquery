@@ -804,7 +804,7 @@ class TestNumericSignednessIsRefused:
     "Floating point and fixed-point types also can be ``UNSIGNED``."  BigQuery is
     the opposite case and says so itself, so the answer here is a refusal with
     the documentation in the message -- see :meth:
-    `~...mixins.types.BigQueryTypeSupportMixin._refuse_unsigned_numeric`.
+    `~...mixins.data_type.BigQueryTypeSupportMixin._refuse_unsigned_numeric`.
     """
 
     @pytest.fixture

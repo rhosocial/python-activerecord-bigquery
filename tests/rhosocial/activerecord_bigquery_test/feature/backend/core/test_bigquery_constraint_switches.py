@@ -753,11 +753,11 @@ class TestClauseOrderIsRecordedOnTheRenderPath:
     """
 
     def test_the_render_path_carries_the_ordering_comment(self):
-        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl as ddl_module
+        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl_column as ddl_module
 
         source = inspect.getsource(ddl_module)
         assert "CLAUSE ORDER ON THE COLUMN RENDER PATH" in source, (
-            "mixins/ddl.py is this backend's column render path; the fixed "
+            "mixins/ddl_column.py is this backend's column render path; the fixed "
             "column_schema ordering must be a comment there, where someone "
             "changing the render order will read it."
         )
@@ -769,7 +769,7 @@ class TestClauseOrderIsRecordedOnTheRenderPath:
             assert fragment in source, f"the ordering comment must quote {fragment!r}"
 
     def test_the_ordering_comment_says_the_opposite_of_the_other_backends(self):
-        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl as ddl_module
+        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl_column as ddl_module
 
         source = inspect.getsource(ddl_module)
         assert "comes AFTER the ``DEFAULT``" in source

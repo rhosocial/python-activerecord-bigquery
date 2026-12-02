@@ -52,7 +52,7 @@ class BigQueryIdentityColumnMixin:
     One mechanism, one mixin: the parameterised identity clause. The
     parameterless ``AUTO_INCREMENT`` marker is a different mechanism and
     stays refused on this backend (BigQuery has no such keyword); see
-    :class:`BigQueryCapabilityMixin`.
+    :class:`~...mixins.auto_increment.BigQueryAutoIncrementMixin`.
     """
 
     def supports_identity_column(self) -> bool:
