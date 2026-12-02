@@ -43,7 +43,7 @@
 
 ## 命令行
 
-* [CLI 用法](cli/README.md)
+* [CLI 用法](cli.md)
 
 ## 测试
 
