@@ -1,5 +1,20 @@
-# src/rhosocial/activerecord/backend/impl/bigquery/mixins/identifier.py
-"""BigQuery identifier formatting mixin."""
+# src/rhosocial/activerecord/backend/impl/bigquery/mixins/object_identifier.py
+"""BigQuery identifier formatting mixin.
+
+The module leaf carries the ``object_`` prefix because what it holds is a *name*
+formatter, not a capability domain. ``group_for_provider`` (in the testsuite's
+``dialect_diff``) reads the group from the provider's module leaf, so a module
+spelled ``identifier.py`` made ``bigquery:identifier`` appear as a capability
+group holding one member -- ``format_identifier`` -- which renders a name and
+answers no capability question. The ``.mixins.object_`` path marker is what the
+kernel recognises: it keeps name and identifier formatters out of the group
+surface entirely (``is_capability_domain`` returns False for them), which is
+where core keeps its own ``format_identifier`` (on ``SQLDialectBase``, whose
+module is excluded as language structure).
+
+The spelling mirrors the generic layer's convention for the same content:
+``mixins/object_table_name.py`` and its siblings.
+"""
 
 
 def _escape_backticks(identifier: str) -> str:

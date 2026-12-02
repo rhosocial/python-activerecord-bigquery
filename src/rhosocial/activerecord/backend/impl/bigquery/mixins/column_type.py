@@ -10,7 +10,7 @@ protocol names: ``bool``, ``int``, ``float``, ``decimal.Decimal``, ``str``,
 ``enum.Enum``. Everything here is
 a **column** decision -- what operations a value carries -- and none of it is a
 storage decision: whether ``ARRAY<T>`` or ``JSON`` spells the column is the DDL
-layer's separate answer (see :class:`~...mixins.types.BigQueryTypeSupportMixin`),
+layer's separate answer (see :class:`~...mixins.data_type.BigQueryTypeSupportMixin`),
 and this table never reads it.
 
 Evidence level: 文档（待云验）
@@ -221,7 +221,7 @@ BIGQUERY_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # data-interchange format. SQL type name: JSON") and its operations are
     # what `JSONColumn` already describes: `JSON_QUERY` / `JSON_VALUE` for
     # document and scalar access (which this backend already renders, see
-    # `BigQueryCapabilityMixin.format_json_function_expression`),
+    # `mixins.json.BigQueryJSONOperationsMixin.format_json_function_expression`),
     # `JSON_EXTRACT_SCALAR`, `JSON_QUERY_ARRAY_LENGTH`, `JSON_KEYS`,
     # `TO_JSON_STRING`, `PARSE_JSON` / `JSON_EXTRACT_SCALAR_ARRAY`.
     #

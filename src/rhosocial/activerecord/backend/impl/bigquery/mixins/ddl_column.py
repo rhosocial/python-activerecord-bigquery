@@ -1,4 +1,4 @@
-# src/rhosocial/activerecord/backend/impl/bigquery/mixins/ddl.py
+# src/rhosocial/activerecord/backend/impl/bigquery/mixins/ddl_column.py
 """BigQuery DDL column/index mixin."""
 
 from __future__ import annotations

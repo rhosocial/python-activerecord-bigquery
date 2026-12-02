@@ -41,6 +41,28 @@ from .mixins import (
     BigQueryJSONMixin, BigQueryGeographyMixin,
     # New mixins from dialect.py split
     BigQueryTypeSupportMixin,
+    # One module per capability domain. The module leaf is the group name the
+    # capability resolver reads, so these replace BigQueryCapabilityMixin --
+    # one class that carried a member from each of a dozen domains and therefore
+    # resolved to a catch-all group named capabilities.
+    BigQueryAdvancedGroupingMixin,
+    BigQueryAutoIncrementMixin,
+    BigQueryCTEMixin,
+    BigQueryDateTimeMixin,
+    BigQueryExplainMixin,
+    BigQueryGeneratedColumnMixin,
+    BigQueryJSONOperationsMixin,
+    BigQueryMergeMixin,
+    BigQueryPredicateMixin,
+    BigQueryQualifyClauseMixin,
+    BigQuerySetOperationMixin,
+    BigQueryTableMixin,
+    BigQueryTruncateMixin,
+    BigQueryUpsertMixin,
+    BigQueryViewMixin,
+    BigQueryWindowMixin,
+    # Suggestion hooks (no capability members, so they form no group).
+    BigQueryFunctionSuggestionMixin,
     # Suggested data types: the DDL half of the same answer, ahead of
     # BigQueryTypeSupportMixin and the core DataTypeMixin it composes --
     # a table placed after the class that withholds it never wins.
@@ -73,7 +95,6 @@ from .mixins import (
     # referential actions -- all of which BigQuery's grammar rejects.  Ahead of
     # core's ConstraintMixin and DDLColumnMixin so those defaults cannot answer.
     BigQueryConstraintMixin,
-    BigQueryCapabilityMixin,
     BigQueryColumnTypeMixin,
     BigQueryIdentityColumnMixin,
     BigQueryIdentifierMixin,
@@ -137,7 +158,34 @@ class BigQueryDialect(
     BigQueryTableConstraintChangeSuggestionMixin,
     BigQueryTableIndexChangeSuggestionMixin,
     BigQueryPartitionSchemeChangeSuggestionMixin,
-    BigQueryCapabilityMixin,
+    # The capability answers, one module per domain. The module leaf is the
+    # group name the capability resolver reads; the single
+    # BigQueryCapabilityMixin that used to stand here carried a member from
+    # each domain and so resolved to a catch-all group named capabilities.
+    # All of these sit ahead of SQLDialectBase and of the core mixins whose
+    # answers they replace; a member defined after the class it overrides never
+    # wins the lookup. The table and view entries are the CREATE/DROP/ALTER
+    # answers plus their renderers, the JSON entry is document access (the
+    # native JSON *type* is in data_type.py), and explain.py is the whole
+    # refusal family.
+    BigQueryAdvancedGroupingMixin,
+    BigQueryAutoIncrementMixin,
+    BigQueryCTEMixin,
+    BigQueryDateTimeMixin,
+    BigQueryExplainMixin,
+    BigQueryGeneratedColumnMixin,
+    BigQueryJSONOperationsMixin,
+    BigQueryMergeMixin,
+    BigQueryPredicateMixin,
+    BigQueryQualifyClauseMixin,
+    BigQuerySetOperationMixin,
+    BigQueryTableMixin,
+    BigQueryTruncateMixin,
+    BigQueryUpsertMixin,
+    BigQueryViewMixin,
+    BigQueryWindowMixin,
+    # Suggestion hooks; a plain class, so it intercepts no __init__.
+    BigQueryFunctionSuggestionMixin,
     # Suggested data types: the DDL half of the type answer, ahead of
     # BigQueryTypeSupportMixin (whose core DataTypeMixin otherwise withholds
     # the table) so BigQuery's answers win the lookup.
@@ -295,20 +343,10 @@ class BigQueryDialect(
         }
 
     # -- CREATE TABLE diff (the ALTER TABLE probes core consults) -------------
-
-    def supports_alter_column_type(self) -> bool:
-        """BigQuery cannot change a column type in place."""
-        return False
-
-    def supports_alter_column_default(self) -> bool:
-        """GoogleSQL supports ``ALTER COLUMN ... SET/DROP DEFAULT``."""
-        return True
-
-    def supports_alter_column_nullability(self) -> bool:
-        """GoogleSQL supports ``ALTER COLUMN ... SET/DROP NOT NULL``."""
-        return True
-
-    def supports_alter_table_index_actions(self) -> bool:
-        """BigQuery has no ALTER TABLE ADD/DROP INDEX."""
-        return False
+    #
+    # The four probes are not declared here. A member declared on this class
+    # resolves to ``bigquery:dialect`` -- the composition skeleton, which names
+    # no capability domain -- so they live in ``mixins/ddl_table.py`` with the
+    # rest of the table-DDL answers. The composed dialect reads them exactly as
+    # before; only the provider (and therefore the group) moved.
 

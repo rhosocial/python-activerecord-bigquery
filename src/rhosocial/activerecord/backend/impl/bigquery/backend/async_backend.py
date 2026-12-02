@@ -1,3 +1,4 @@
+# src/rhosocial/activerecord/backend/impl/bigquery/backend/async_backend.py
 """BigQuery asynchronous backend implementation."""
 import logging
 from typing import Any, Dict, List, Optional, Tuple
@@ -13,6 +14,10 @@ from rhosocial.activerecord.backend.schema import StatementType
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.introspection.backend_mixin import (
     IntrospectorBackendMixin,
+)
+from rhosocial.activerecord.backend.suggestion.definitions import (
+    DataAdapterSuggestion,
+    ExtraDataAdapterSuggestion,
 )
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
@@ -62,11 +67,13 @@ class AsyncBigQueryBackend(
         from .backend import BigQueryBackend
         BigQueryBackend._register_bigquery_adapters(self)
 
-    def suggest_data_adapters(self):
+    def suggest_data_adapters(self) -> DataAdapterSuggestion:
+        """Return the sync backend's frozen adapter suggestion (shared registry)."""
         from .backend import BigQueryBackend
         return BigQueryBackend.suggest_data_adapters(self)
 
-    def suggest_extra_data_adapters(self):
+    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
+        """Return the sync backend's frozen extra-adapter suggestion."""
         from .backend import BigQueryBackend
         return BigQueryBackend.suggest_extra_data_adapters(self)
 

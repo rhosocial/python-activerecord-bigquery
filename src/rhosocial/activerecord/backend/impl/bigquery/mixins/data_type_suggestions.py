@@ -59,7 +59,7 @@ with ``UseSqlType``:
 * ``Geometry`` -- ``GEOGRAPHY`` is a documented native type, but the framework
   has no ``DataType`` class that means "geography" and this backend owns no
   ``DataType`` subclass on purpose (see
-  :class:`~...mixins.types.BigQueryTypeSupportMixin`). The neutral geometry
+  :class:`~...mixins.data_type.BigQueryTypeSupportMixin`). The neutral geometry
   adapter writes plain 2D WKT, so ``STRING`` is the declaration that
   round-trips; ``CustomType("GEOGRAPHY")`` is the route to native storage.
 * ``Vector`` -- no dimension is declared by an annotation; the adapter's JSON

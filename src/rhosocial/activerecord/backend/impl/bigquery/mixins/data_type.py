@@ -1,12 +1,27 @@
-# src/rhosocial/activerecord/backend/impl/bigquery/mixins/types.py
-"""BigQuery type support mixin."""
+# src/rhosocial/activerecord/backend/impl/bigquery/mixins/data_type.py
+"""BigQuery's data-type domain: the per-type table and the native type families.
+
+The module leaf is the domain these members answer, and it is spelled exactly as
+the generic layer spells it: core keeps ``DataTypeMixin`` in
+``dialect/mixins/data_type.py`` and pairs it with ``DataTypeSupport``. This
+module is the backend's counterpart, so ``group_for_provider`` reads
+``bigquery:data_type`` instead of a class-name decomposition.
+
+``types.py`` was the module's old name. Its leaf spelled a bag of types rather
+than the domain, and the four family switches (STRUCT / ARRAY / JSON /
+GEOGRAPHY) lived on the package ``mixins/__init__.py``, whose leaf is
+``mixins`` -- so they were resolved into the group ``bigquery:mixins``, a name
+that names no domain. Both are on this module now: one module, one domain, and
+the families are next to the per-type table they qualify rather than split off
+from it.
+"""
+
 from __future__ import annotations
 
 from typing import Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.suggestion.definitions import (
-    SubstituteAdviceSuggestion,
     SubstituteTypeSuggestion,
 )
 
@@ -1345,9 +1360,49 @@ class BigQueryTypeSupportMixin:
             }
         )
 
-    def suggest_substitute_advice(self, name: str) -> SubstituteAdviceSuggestion:
-        """No extra caveat: each substitution above names its actual storage."""
-        return SubstituteAdviceSuggestion(advice="")
+
+class BigQueryStructMixin:
+    """BigQuery has the native ``STRUCT`` type."""
+
+    def supports_struct(self) -> bool:
+        return True
 
 
-__all__ = ["BigQueryTypeSupportMixin"]
+class BigQueryArrayMixin:
+    """BigQuery has native arrays (``ARRAY<...>``)."""
+
+    def supports_array(self) -> bool:
+        return True
+
+    def supports_arrays(self) -> bool:
+        """The legacy aggregate spelling, consulted by this dialect alone.
+
+        Core's data-type vocabulary asks the question as ``supports_array``;
+        this name predates that split and is kept because the answer it gives
+        has always been this dialect's own. Its value agrees with
+        :meth:`supports_array` by construction.
+        """
+        return True
+
+
+class BigQueryJSONMixin:
+    """BigQuery has a native ``JSON`` type."""
+
+    def supports_json(self) -> bool:
+        return True
+
+
+class BigQueryGeographyMixin:
+    """BigQuery has native ``GEOGRAPHY``."""
+
+    def supports_geography(self) -> bool:
+        return True
+
+
+__all__ = [
+    "BigQueryTypeSupportMixin",
+    "BigQueryStructMixin",
+    "BigQueryArrayMixin",
+    "BigQueryJSONMixin",
+    "BigQueryGeographyMixin",
+]

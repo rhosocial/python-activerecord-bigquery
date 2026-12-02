@@ -746,7 +746,7 @@ class BigQueryConstraintMixin:
           ``NOT NULL`` precedes ``DEFAULT``; here the order is fixed the other
           way, and the render path has to honour it.  See the ordering note on
           the class body of
-          :class:`~rhosocial.activerecord.backend.impl.bigquery.mixins.ddl.BigQueryDDLColumnMixin`.
+          :class:`~rhosocial.activerecord.backend.impl.bigquery.mixins.ddl_column.BigQueryDDLColumnMixin`.
 
         One documented restriction the ``True`` does not cover: *"Columns and
         fields of ARRAY type do not support the NOT NULL modifier."*  That is a

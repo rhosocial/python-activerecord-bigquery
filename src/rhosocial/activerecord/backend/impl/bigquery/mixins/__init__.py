@@ -1,20 +1,56 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/mixins/__init__.py
-"""BigQuery dialect-specific mixin implementations."""
+"""BigQuery dialect-specific mixin implementations.
 
-from .capabilities import BigQueryCapabilityMixin
-from .column_type import BigQueryColumnTypeMixin
+One module per capability domain, and the module leaf is the name the group
+resolver reads: ``mixins/ddl_table.py`` answers ``bigquery:ddl_table``,
+``mixins/cte.py`` answers ``bigquery:cte``. Nothing capability-shaped lives on
+this package's ``__init__`` (its leaf is ``mixins``, which names no domain) and
+nothing capability-shaped lives on ``BigQueryDialect`` itself (its module is the
+composition skeleton). Re-exports here are for importing callers only; the
+providers are the domain modules.
+"""
+
+from .advanced_grouping import BigQueryAdvancedGroupingMixin
+from .auto_increment import BigQueryAutoIncrementMixin
 from .change_suggestions import (
     BigQueryColumnReorderSuggestionMixin,
     BigQueryPartitionSchemeChangeSuggestionMixin,
     BigQueryTableConstraintChangeSuggestionMixin,
     BigQueryTableIndexChangeSuggestionMixin,
 )
+from .column_type import BigQueryColumnTypeMixin
 from .constraint import BigQueryConstraintMixin
+from .cte import BigQueryCTEMixin
+from .data_type import (
+    BigQueryArrayMixin,
+    BigQueryGeographyMixin,
+    BigQueryJSONMixin,
+    BigQueryStructMixin,
+    BigQueryTypeSupportMixin,
+)
 from .data_type_suggestions import BigQueryDataTypeSuggestionsMixin
-from .ddl import BigQueryDDLColumnMixin
+from .datetime import BigQueryDateTimeMixin
+from .ddl_column import BigQueryDDLColumnMixin
+from .ddl_table import BigQueryTableMixin
+from .ddl_view import BigQueryViewMixin
 from .dql import BigQueryDQLMixin
-from .general_suggestions import BigQueryCreateTableLayoutSuggestionMixin
+from .explain import BigQueryExplainMixin
+from .general_suggestions import (
+    BigQueryCreateTableLayoutSuggestionMixin,
+    BigQueryFunctionSuggestionMixin,
+)
+from .generated_column import BigQueryGeneratedColumnMixin
 from .generated_value_suggestion import BigQueryGeneratedValueSuggestionMixin
+from .identity_column import BigQueryIdentityColumnMixin
+from .index import BigQueryIndexMixin
+from .introspection import BigQueryIntrospectionMixin
+from .json import BigQueryJSONOperationsMixin
+from .literal import BigQueryLiteralValueMixin
+from .materialized_view import BigQueryMaterializedViewMixin
+from .merge import BigQueryMergeMixin
+from .namespace import BigQueryNamespaceMixin
+from .object_identifier import BigQueryIdentifierMixin
+from .partition import BigQueryPartitionMixin
 from .partition_suggestions import (
     BigQueryPartitionAddSuggestionMixin,
     BigQueryPartitionBuildSuggestionMixin,
@@ -25,40 +61,16 @@ from .partition_suggestions import (
     BigQueryPartitionTableAlterSuggestionMixin,
     BigQueryPartitionTableDropSuggestionMixin,
 )
-from .identifier import BigQueryIdentifierMixin
-from .identity_column import BigQueryIdentityColumnMixin
-from .index import BigQueryIndexMixin
-from .introspection import BigQueryIntrospectionMixin
-from .literal import BigQueryLiteralValueMixin
-from .materialized_view import BigQueryMaterializedViewMixin
-from .namespace import BigQueryNamespaceMixin
-from .partition import BigQueryPartitionMixin
+from .predicate import BigQueryPredicateMixin
+from .qualify_clause import BigQueryQualifyClauseMixin
 from .schema import BigQuerySchemaMixin
+from .set_operation import BigQuerySetOperationMixin
 from .table_options import BigQueryTableOptionsMixin
 from .transaction import BigQueryTransactionMixin
 from .trim import BigQueryTrimMixin
-from .types import BigQueryTypeSupportMixin
-
-
-class BigQueryStructMixin:
-    def supports_struct(self) -> bool:
-        return True
-
-
-class BigQueryArrayMixin:
-    def supports_array(self) -> bool:
-        return True
-
-
-class BigQueryJSONMixin:
-    def supports_json(self) -> bool:
-        return True
-
-
-class BigQueryGeographyMixin:
-    def supports_geography(self) -> bool:
-        return True
-
+from .truncate import BigQueryTruncateMixin
+from .upsert import BigQueryUpsertMixin
+from .window import BigQueryWindowMixin
 
 __all__ = [
     "BigQueryTypeSupportMixin",
@@ -68,10 +80,10 @@ __all__ = [
     "BigQuerySchemaMixin",
     "BigQueryDDLColumnMixin",
     "BigQueryConstraintMixin",
-    "BigQueryCapabilityMixin",
     "BigQueryColumnTypeMixin",
     "BigQueryDataTypeSuggestionsMixin",
     "BigQueryCreateTableLayoutSuggestionMixin",
+    "BigQueryFunctionSuggestionMixin",
     "BigQueryColumnReorderSuggestionMixin",
     "BigQueryTableConstraintChangeSuggestionMixin",
     "BigQueryTableIndexChangeSuggestionMixin",
@@ -98,4 +110,21 @@ __all__ = [
     "BigQueryArrayMixin",
     "BigQueryJSONMixin",
     "BigQueryGeographyMixin",
+    # One name per domain module added by the dialect refactor.
+    "BigQueryAdvancedGroupingMixin",
+    "BigQueryAutoIncrementMixin",
+    "BigQueryCTEMixin",
+    "BigQueryDateTimeMixin",
+    "BigQueryExplainMixin",
+    "BigQueryGeneratedColumnMixin",
+    "BigQueryJSONOperationsMixin",
+    "BigQueryMergeMixin",
+    "BigQueryPredicateMixin",
+    "BigQueryQualifyClauseMixin",
+    "BigQuerySetOperationMixin",
+    "BigQueryTableMixin",
+    "BigQueryTruncateMixin",
+    "BigQueryUpsertMixin",
+    "BigQueryViewMixin",
+    "BigQueryWindowMixin",
 ]

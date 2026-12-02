@@ -86,7 +86,7 @@ class BigQueryNamespaceMixin:
         dataset itself, and prefixing it with the same dataset would spell
         ``dataset.dataset``. A name bound by an enclosing ``WITH`` is not a
         relation either -- qualifying it makes BigQuery look for a table of
-        that name (see :meth:`format_with_statement`).
+        that name (see :meth:`~.cte.BigQueryCTEMixin.format_with_statement`).
 
         Args:
             expr: The named object being rendered.
@@ -111,40 +111,6 @@ class BigQueryNamespaceMixin:
             ]
             return self.separator.join(parts), ()
         return super().format_qualified_name(expr)
-
-    def format_with_statement(self, expr: Any) -> Tuple[str, tuple]:
-        """Render ``WITH`` and keep the names it binds unqualified.
-
-        A CTE name is not a dataset relation: qualifying it makes BigQuery look
-        for a table of that name.  Measured on the emulator: a query rendered
-        as ``FROM test_cli.cli_users`` answers "Table not found" even though
-        ``cli_users`` is defined two clauses earlier.  The bound names are
-        stacked for the duration of the render, so a nested ``WITH`` only
-        hides what it binds itself.
-
-        Args:
-            stmt: The ``WithStatement`` being rendered.
-
-        Returns:
-            A ``(sql, params)`` tuple for the full statement.
-        """
-        names = {cte.name for cte in expr.ctes}
-        if not names:
-            return super().format_with_statement(expr)
-        scopes = self._cte_scopes()
-        scopes.append(names)
-        try:
-            return super().format_with_statement(expr)
-        finally:
-            scopes.pop()
-
-    def _cte_scopes(self) -> list:
-        """The CTE names visible at this point of the render."""
-        try:
-            scopes = self._cte_name_scopes
-        except AttributeError:
-            scopes = self._cte_name_scopes = []
-        return scopes
 
     def _is_cte_name(self, name: str) -> bool:
         """Whether ``name`` is bound by a ``WITH`` clause being rendered."""
