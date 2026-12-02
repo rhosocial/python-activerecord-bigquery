@@ -39,19 +39,14 @@ from rhosocial.activerecord.backend.impl.bigquery.cli import introspect as cli_i
 from rhosocial.activerecord.backend.impl.bigquery.introspection.types import (
     BigQueryRoutineInfo,
 )
+from support.rich_env import no_rich
 
-try:
-    from rhosocial.activerecord.backend.output_rich import RichOutputProvider  # noqa: F401
-except ImportError:  # rich is optional; without it the CLI falls back to json
-    RichOutputProvider = None
-
-# rich is optional, so the tests split two ways: the json tests assert content and
-# run unconditionally, and a test that asserts a *table* only means something when
-# rich is installed.
-requires_rich = pytest.mark.skipif(
-    RichOutputProvider is None,
-    reason="rich is not installed, so the CLI renders json instead of a table",
-)
+#: These assertions are about the report itself -- the rows a listing carries,
+#: the method that answered, the argument that arrived -- which is the JSON
+#: deliverable of the no-rich run. With rich the default ``-o table`` replaces
+#: that text, so the content lives here and the rendering smoke lives in
+#: ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 
 class _FakeIntrospector:
@@ -381,20 +376,20 @@ def test_tables_as_tsv(built, capsys):
     assert "orders\tmy_dataset\tBASE_TABLE" in out
 
 
-@requires_rich
-def test_tables_as_table(built, capsys):
-    """The default format is a rich table; without rich it degrades to json.
+def test_the_default_format_is_json_without_rich(built, capsys):
+    """Without rich the default ``-o table`` degrades to JSON.
 
-    Only the *appearance* is asserted, and only when rich is installed, because
-    that is the whole claim: a table was rendered. Reading a cell out of it is not
-    a stable assertion -- the console lays the table out to its own width, and a
-    wide row is truncated rather than wrapped -- so the content assertions live in
-    the json tests, which request json explicitly and do not depend on what is
-    installed.
+    This exercises the real default rather than a format the test asked for:
+    the factory's documented fallback is what the no-rich environment offers,
+    and the appearance of the rich alternative is the smoke module's claim.
+    Reading a cell out of a rendered table is not a stable assertion either --
+    the console lays the table out to its own width and truncates wide rows --
+    so the content assertions stay here, against JSON.
     """
     _run(["tables"])
-    out = capsys.readouterr().out
-    assert "┌" in out and "─" in out, "a rich table was expected:\n" + out
+    payload = json.loads(capsys.readouterr().out)
+    assert [row["name"] for row in payload] == ["orders", "recent_orders"]
+    assert built[0].introspector.calls == [("list_tables", None, False)]
 
 
 def test_views_lists_views_as_json(built, capsys):

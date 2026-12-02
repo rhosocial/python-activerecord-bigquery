@@ -226,7 +226,15 @@ def handle(args):
         # the distance from the generic layer. It needs only the dialect class,
         # so this stays connection-free. No target name is passed; the surface
         # derives it from the dialect class' module.
-        "capability_surface": describe_dialect(dialect),
+        #
+        # The per-member view repeats a fully-qualified provider name per
+        # member and dominates the payload, so the framework leaves it out
+        # unless asked for. ``-vv`` is where this command renders it, so that
+        # is exactly where it asks: the default JSON stays a summary, while the
+        # diagnostic view keeps its own flag.
+        "capability_surface": describe_dialect(
+            dialect, include_member_detail=getattr(args, "verbose", 0) >= 2
+        ),
         "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
         # compatibility alias for one release cycle
         "protocols": capabilities,

@@ -53,6 +53,17 @@ jobs:
             --cov=rhosocial.activerecord.backend.impl.bigquery \
             --cov-branch --cov-report=xml:coverage-rules.xml
 
+      - name: Rich rendering smoke
+        # requirements-test.txt carries no rich, so the suite above is the
+        # no-rich side: every CLI content assertion runs there. Without this
+        # step the rendering path -- the default ``-o table`` through rich --
+        # is never executed in CI. The smoke set asserts only that a table or
+        # a styled report reached the console, and is connection-free.
+        run: |
+          python -m pip install rich
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_bigquery_test/feature/backend/introspection/test_cli_rich_smoke.py -q -p no:warnings
+
       - name: Upload coverage
         uses: codecov/codecov-action@v5
         with:
