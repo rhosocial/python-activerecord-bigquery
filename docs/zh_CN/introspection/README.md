@@ -306,7 +306,10 @@ python -m rhosocial.activerecord.backend.impl.bigquery introspect unused-indexes
 
 `database`、`routines` 与 `partitions` 之所以在这里，是因为方言回答了它们、CLI 却问不到：`database` 是项目级的问题，`routines` 是持久化函数/存储过程族，`partitions` 是一张表在核心中性形状下的分区状态——方案、键与每个分区一个边界，未分区表回答 `null`。一个问不到方言所声明内容的 CLI，就是"能回答却无法提问"。
 
-该命令**没有 `info` 子命令**，因此没有第二份输出格式清单：每个 `introspect` 类型都支持 `-o table`（默认）、`json`、`csv` 或 `tsv`，`--rich-ascii` 把表格边框换成 ASCII。也没有 `--limit`：`value-samples` 由内省器自己的默认值（`VALUE_SAMPLE_LIMIT`，100）界定，因此这个数字不会被写两遍。
+该命令只有一份输出格式清单：每个 `introspect` 类型都支持 `-o table`（默认）、`json`、`csv` 或 `tsv`，
+`--rich-ascii` 把表格边框换成 ASCII；也没有 `--limit`：`value-samples` 由内省器自己的默认值
+（`VALUE_SAMPLE_LIMIT`，100）界定，因此这个数字不会被写两遍。`info` 子命令回答的是另一个问题
+（方言的能力面，而不是某个 catalogue 族），见 [查看方言支持情况](../cli.md)。
 
 NAME 按类型分为必填、可选或拒绝，每个类型的规则集中在一张表里，而不是写在需要它的那个分支内部。缺一个必填的 NAME 是不完整的调用（退出码 1）；类型没有相应问题时给出 NAME，是命令拒绝的请求（退出码 2），绝不会出现"解析后被丢掉"的参数——那会让一个单对象问题打印出整个族的清单。`value-samples` 取 `--column`；`join-coverage` 以左表作为 NAME，另加 `--column`、`--right-table` 与 `--right-column`；所选类型不读取的标志会被拒绝（退出码 2），而不是被忽略。
 

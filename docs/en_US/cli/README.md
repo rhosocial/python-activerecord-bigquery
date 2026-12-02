@@ -6,8 +6,9 @@ The backend exposes a command-line module:
 python -m rhosocial.activerecord.backend.impl.bigquery
 ```
 
-Its `introspect` subcommand answers metadata questions from `INFORMATION_SCHEMA` (or, for
-the three data families, from a billed scan).
+Its `info` subcommand reports the dialect's capability surface, and `introspect`
+answers metadata questions from `INFORMATION_SCHEMA` (or, for the three data
+families, from a billed scan).
 
 ## Connection flags
 
@@ -48,9 +49,12 @@ derived from the same mapping that gates each type on its support switch, so a f
 cannot be advertised and forgotten by the probe. Unsupported types exit 2 with the reason
 on stderr. `ddl` is not offered because no extraction statement exists.
 
-Every type accepts `-o table` (default), `json`, `csv` or `tsv`, and `--rich-ascii` switches
-table borders to ASCII. There is no `info` subcommand and no `--limit`: value samples use
-the introspector's own default of 100.
+Every type accepts `-o table` (default), `json`, `csv` or `tsv`, and `--rich-ascii`
+switches table borders to ASCII. There is no `--limit`: value samples use the
+introspector's own default of 100.
+
+For `info`'s capability report, its provenance states and the `-vv` detail, see
+[Inspecting dialect support](../cli.md).
 
 The full type table, NAME rules and the warning about billed scans are in
 [Database introspection](../introspection/README.md#command-line-introspection).
