@@ -43,7 +43,7 @@
 
 ## Command Line
 
-* [CLI usage](cli/README.md)
+* [CLI usage](cli.md)
 
 ## Testing
 
