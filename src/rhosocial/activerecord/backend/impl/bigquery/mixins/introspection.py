@@ -161,6 +161,10 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     constraints; that is a constraint question, not the index family.
     """
 
+    #: A container: the whole introspection surface (structure, data profile
+    #: and the statement renderers) answers many independent questions.
+    __capability_kind__ = "container"
+
     def supports_dataset_introspection(self) -> bool:
         """BigQuery answers for its datasets from ``INFORMATION_SCHEMA.SCHEMATA``.
 

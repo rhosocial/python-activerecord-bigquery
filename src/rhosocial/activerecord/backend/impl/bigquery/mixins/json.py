@@ -9,11 +9,17 @@ document -- the probe core's JSON layer consults and the two-path formatter
 Both lived in ``capabilities.py`` until the dialect refactor, which resolved
 them to ``bigquery:capabilities`` -- a catch-all that named no domain.
 """
-from typing import Tuple
+from typing import Any, Tuple
 
 
 class BigQueryJSONOperationsMixin:
     """BigQuery's JSON query answers and spelling."""
+
+    #: The group is addressed by the capability the probe names
+    #: (``supports_json_operations``), not by the module spelling.
+    __capability_group__ = "json_operations"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
 
     #: The JSON path functions BigQuery spells this way. Declared so the
     #: "no foreign syntax" contract can tell a function this dialect has from
@@ -25,6 +31,14 @@ class BigQueryJSONOperationsMixin:
     _JSON_FUNCTION_NAMES = ("JSON_QUERY", "JSON_VALUE")
 
     def supports_json_operations(self) -> bool:
+        return True
+
+    def validate_json_operations_gate(self, expr: Any) -> bool:
+        """One check: document-access JSON operations are expressible."""
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+        if not self.supports_json_operations():
+            raise UnsupportedFeatureError(self.name, "JSON operations")
         return True
 
     def supports_json_type(self) -> bool:
@@ -45,6 +59,7 @@ class BigQueryJSONOperationsMixin:
         document and `->>` for text, which is the same distinction those two
         functions draw.
         """
+        self.validate_json_operations_gate(expr)
         from ....expression import bases
 
         if isinstance(expr.column, bases.BaseExpression):

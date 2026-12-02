@@ -16,6 +16,11 @@ from typing import Tuple
 class BigQueryViewMixin:
     """BigQuery's view-DDL answers and spelling."""
 
+    #: A container: the view half of table DDL (existence, the header
+    #: qualifiers, the DROP qualifier and the renderer) answers no single
+    #: capability question.
+    __capability_kind__ = "container"
+
     def supports_views(self) -> bool:
         return True
 

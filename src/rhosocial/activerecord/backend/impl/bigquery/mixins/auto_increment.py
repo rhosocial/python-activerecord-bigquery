@@ -14,6 +14,11 @@ It lived in ``capabilities.py`` until the dialect refactor, which resolved it to
 class BigQueryAutoIncrementMixin:
     """BigQuery's refusal of the bare ``AUTO_INCREMENT`` column marker."""
 
+    #: No group-level gate of its own: the formatter and the gate validator
+    #: belong to the shared ``auto_increment_column`` group, whose one check
+    #: reads this answer.
+    __capability_gate__ = False
+
     def supports_auto_increment_column(self) -> bool:
         """Whether BigQuery accepts a bare ``AUTO_INCREMENT`` column marker.
 

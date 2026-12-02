@@ -30,6 +30,10 @@ class BigQueryDDLColumnMixin:
     via ALTER TABLE.
     """
 
+    #: A container: the column-DDL aggregate (comment, nullability, attribute
+    #: and index-action hooks) answers no single capability question.
+    __capability_kind__ = "container"
+
     # ------------------------------------------------------------------
     # CLAUSE ORDER ON THE COLUMN RENDER PATH -- read before reordering anything
     # ------------------------------------------------------------------

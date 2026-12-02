@@ -16,6 +16,10 @@ backend's capabilities -- until the dialect refactor, which resolved them to
 class BigQueryExplainMixin:
     """BigQuery's EXPLAIN refusal: one answer, many spellings."""
 
+    #: No group-level master gate: each option probe answers its own question,
+    #: and core's explain renderer refuses each requested option by name.
+    __capability_gate__ = False
+
     def supports_explain(self) -> bool:
         return False
 

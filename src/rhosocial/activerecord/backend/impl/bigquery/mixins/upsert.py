@@ -11,6 +11,10 @@ lived in ``capabilities.py`` until the dialect refactor, which resolved it to
 class BigQueryUpsertMixin:
     """BigQuery's upsert answer."""
 
+    #: No group-level gate of its own: the upsert layer and its gate live in
+    #: the shared ``upsert`` group.
+    __capability_gate__ = False
+
     def supports_upsert(self) -> bool:
         return True
 

@@ -10,6 +10,11 @@
 class BigQueryMergeMixin:
     """BigQuery's MERGE answer."""
 
+    #: No group-level gate of its own: the MERGE renderer and its gate
+    #: validator live in the shared ``merge_statement`` group. This class keeps
+    #: the backend's legacy total answer.
+    __capability_gate__ = False
+
     def supports_merge(self) -> bool:
         return True
 

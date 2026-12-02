@@ -45,6 +45,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class BigQueryIndexMixin:
     """Plain-index answers for a dialect whose index DDL uses another family."""
 
+    #: No group-level master gate: CREATE and DROP answer separate questions,
+    #: and the option probes below are independent of both.
+    __capability_gate__ = False
+
     def supports_create_index(self) -> bool:
         """Whether ``CREATE INDEX`` is supported.
 

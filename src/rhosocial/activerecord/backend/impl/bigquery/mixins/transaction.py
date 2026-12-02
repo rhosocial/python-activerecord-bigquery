@@ -26,6 +26,10 @@ class BigQueryTransactionMixin:
     ``BigQueryDialect`` so these formatters take precedence.
     """
 
+    #: No group-level master gate: the transaction statements exist, and only
+    #: the lock-wait pair has its own probe, which the formatters read.
+    __capability_gate__ = False
+
     def supports_transaction_wait(self) -> bool:
         """Whether the transaction lock-wait clause (``WAIT`` / ``NO WAIT``) exists.
 

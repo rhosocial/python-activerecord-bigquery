@@ -43,8 +43,17 @@ class BigQueryMaterializedViewMixin:
     formatters take precedence.
     """
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_materialized_view(self) -> bool:
         """BigQuery has native materialized views."""
+        return True
+
+    def validate_materialized_view_gate(self, expr: Any) -> bool:
+        """One check: materialized views are expressible. Returns True or raises."""
+        if not self.supports_materialized_view():
+            raise UnsupportedFeatureError(self.name, "MATERIALIZED VIEW")
         return True
 
     def supports_refresh_materialized_view(self) -> bool:
@@ -92,6 +101,7 @@ class BigQueryMaterializedViewMixin:
                 statement would still be well-formed SQL.
             UnsupportedFeatureError: for clauses BigQuery does not have.
         """
+        self.validate_materialized_view_gate(expr)
         self._require_materialized_view(expr, "CreateMaterializedViewStatement")
         self._reject_unsupported_clauses(expr, "CREATE MATERIALIZED VIEW")
         # The core node declares no OR REPLACE / IF NOT EXISTS / PARTITION BY /
@@ -118,6 +128,7 @@ class BigQueryMaterializedViewMixin:
             UnsupportedFeatureError: for the generic clauses BigQuery does not
                 have.
         """
+        self.validate_materialized_view_gate(expr)
         self._require_materialized_view(
             expr, "BigQueryCreateMaterializedViewStatement"
         )
@@ -148,6 +159,7 @@ class BigQueryMaterializedViewMixin:
             UnsupportedFeatureError: BigQuery has no ``CASCADE`` or
                 ``RESTRICT`` here.
         """
+        self.validate_materialized_view_gate(expr)
         self._require_materialized_view(expr, "DropMaterializedViewStatement")
         return self._drop_materialized_view_sql(expr)
 
@@ -167,6 +179,7 @@ class BigQueryMaterializedViewMixin:
             TypeError: ``expr.view`` is not a MaterializedView.
             UnsupportedFeatureError: either qualifier reached the node anyway.
         """
+        self.validate_materialized_view_gate(expr)
         self._require_materialized_view(
             expr, "BigQueryDropMaterializedViewStatement"
         )
@@ -184,6 +197,7 @@ class BigQueryMaterializedViewMixin:
         Raises:
             TypeError: ``expr.view`` is not a MaterializedView.
         """
+        self.validate_materialized_view_gate(expr)
         self._require_materialized_view(
             expr, "BigQueryAlterMaterializedViewSetOptionsStatement"
         )
@@ -212,6 +226,7 @@ class BigQueryMaterializedViewMixin:
             TypeError: ``expr.replica`` or ``expr.source_view`` is not a
                 MaterializedView.
         """
+        self.validate_materialized_view_gate(expr)
         for label, candidate in (
             ("replica", expr.replica),
             ("source_view", expr.source_view),

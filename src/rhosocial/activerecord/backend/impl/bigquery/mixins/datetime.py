@@ -15,6 +15,10 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 class BigQueryDateTimeMixin:
     """BigQuery's datetime-difference spellings."""
 
+    #: A container: two renderers, no capability probe. The datetime domain's
+    #: switches (extract, trunc, interval ...) belong to the shared group.
+    __capability_kind__ = "container"
+
     def format_datetime_diff_expression(self, expr) -> Tuple[str, tuple]:
         """Format ``DATE_DIFF(end, start, part)``.
 

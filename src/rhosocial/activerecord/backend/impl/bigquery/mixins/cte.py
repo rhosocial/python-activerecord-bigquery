@@ -11,11 +11,22 @@ lived in ``namespace.py``, where it resolved to ``bigquery:namespace``.
 """
 from typing import Any, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
 
 class BigQueryCTEMixin:
     """BigQuery's ``WITH`` clause answers."""
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_cte(self) -> bool:
+        return True
+
+    def validate_cte_gate(self, expr: Any) -> bool:
+        """One check: ``WITH`` is expressible. Returns True or raises."""
+        if not self.supports_cte():
+            raise UnsupportedFeatureError(self.name, "WITH clause")
         return True
 
     def supports_basic_cte(self) -> bool:
@@ -64,6 +75,7 @@ class BigQueryCTEMixin:
         Returns:
             A ``(sql, params)`` tuple for the full statement.
         """
+        self.validate_cte_gate(expr)
         names = {cte.name for cte in expr.ctes}
         if not names:
             return super().format_with_statement(expr)

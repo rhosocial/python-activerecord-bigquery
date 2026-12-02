@@ -21,6 +21,9 @@ if TYPE_CHECKING:
 class BigQueryDQLMixin:
     """BigQuery query-shaping answers and the column renderer."""
 
+    #: No group-level master gate: each member probe answers its own question.
+    __capability_gate__ = False
+
     def supports_fetch_with_ties(self) -> bool:
         """BigQuery does not support FETCH ... WITH TIES."""
         return False

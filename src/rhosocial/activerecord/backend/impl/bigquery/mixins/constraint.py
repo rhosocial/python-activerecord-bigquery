@@ -191,6 +191,10 @@ class BigQueryConstraintMixin:
     module docstring for the evidence level and the known gaps.
     """
 
+    #: No group-level master gate: each member probe answers its own question
+    #: (column vs table level, per-kind, per referential action).
+    __capability_gate__ = False
+
     # ------------------------------------------------------------------
     # Column level -- ``column_schema``
     #

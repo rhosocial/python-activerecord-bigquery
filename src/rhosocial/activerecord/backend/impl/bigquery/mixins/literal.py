@@ -89,6 +89,10 @@ class BigQueryLiteralValueMixin:
     literal-construction protocol live.
     """
 
+    #: A container: the literal renderer answers no capability question; the
+    #: literal kinds' probes belong to the shared group.
+    __capability_kind__ = "container"
+
     def format_literal(self, expr: Any) -> str:
         """Render *value* as inline SQL text, BigQuery's spelling where it has one.
 
