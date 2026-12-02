@@ -3,9 +3,10 @@
 
 The info command is connection-free: it reports the backend's configured
 feature-level version (never queried from a server), the protocol/capability
-matrix and the suggestion support of a locally constructed dialect. BigQuery
-does not expose server variables through this backend, so the server section
-is reported as unsupported rather than filled by a database query.
+matrix, the framework's group-level capability surface and the suggestion
+support of a locally constructed dialect. BigQuery does not expose server
+variables through this backend, so the server section is reported as
+unsupported rather than filled by a database query.
 """
 
 import argparse
@@ -13,6 +14,10 @@ import json
 from typing import Any, Dict, List
 
 from rhosocial.activerecord.backend.dialect import capabilities as _cap
+from rhosocial.activerecord.backend.dialect.capability_surface import (
+    describe_dialect,
+    render_support_lines,
+)
 from rhosocial.activerecord.backend.dialect.protocols import (
     AdvancedGroupingSupport,
     ArraySupport,
@@ -217,6 +222,11 @@ def handle(args):
         },
         "features": {},
         "capabilities": capabilities,
+        # The framework's own group-level report: support degree per group and
+        # the distance from the generic layer. It needs only the dialect class,
+        # so this stays connection-free. No target name is passed; the surface
+        # derives it from the dialect class' module.
+        "capability_surface": describe_dialect(dialect),
         "suggestions": _cap.build_suggestion_report(dialect, args.verbose),
         # compatibility alias for one release cycle
         "protocols": capabilities,
@@ -241,7 +251,9 @@ def _display_info_rich(
     """Display the info report using rich."""
     from rich.console import Console
 
-    console = Console(force_terminal=True, ascii_only=ascii_borders)
+    # rich's Console has no ascii-only switch; ``--rich-ascii`` only concerns
+    # table borders, and this report prints no tables.
+    console = Console(force_terminal=True)
 
     sym_ok = "[OK]"
     sym_fail = "[X]"
@@ -301,6 +313,8 @@ def _display_info_rich(
                     method_status = "[green][OK][/green]" if value else "[red][X][/red]"
                     console.print(f"        {method_status} {method_display}")
 
+    _display_capability_surface(console, info, verbose)
+
     suggestions = info.get("suggestions", {})
     if suggestions:
         console.print("\n[bold green]Suggestion Support:[/bold green]")
@@ -311,6 +325,37 @@ def _display_info_rich(
             console.print(f"    [{color}]{symbol}[/{color}] {proto_name}")
 
     console.print()
+
+
+def _display_capability_surface(console, info: Dict[str, Any], verbose: int) -> None:
+    """Print the framework's group-level capability report.
+
+    The layout (group rows, the shared/own-vocabulary split, the differences
+    section and the per-member ``-vv`` view) is defined once in the framework
+    and returned as plain lines, so every backend prints the same section. Only
+    the headings are styled here: the body carries fixed-width alignment
+    columns, so it is printed with markup disabled to keep them intact.
+    """
+    lines = render_support_lines(info.get("capability_surface") or {}, verbose)
+    if not lines:
+        return
+
+    console.print()
+    for line in lines:
+        if not line.strip():
+            console.print()
+        elif line[0] == " ":
+            # Every indented line is body -- totals, group rows, member rows
+            # and the differences list. Rich wraps at the console width by
+            # default, which would fold the padded columns in the middle of a
+            # row; markup off and wrapping off keeps the row exactly as the
+            # framework laid it out, indentation included.
+            console.print(line, markup=False, soft_wrap=True)
+        else:
+            # The framework puts its section titles in the first column. Their
+            # wording is the framework's business, not ours: style the line and
+            # pass it through unchanged.
+            console.print(f"[bold underline]{line}[/bold underline]", soft_wrap=True)
 
 
 __all__ = ["create_parser", "handle"]
