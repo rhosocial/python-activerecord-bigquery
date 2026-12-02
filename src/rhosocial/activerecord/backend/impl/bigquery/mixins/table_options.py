@@ -39,6 +39,12 @@ if TYPE_CHECKING:  # pragma: no cover
 class BigQueryTableOptionsMixin:
     """Formatters and capability answers for BigQuery table options."""
 
+    #: The group is addressed by the capability the probe names, not by the
+    #: module spelling.
+    __capability_group__ = "alter_table_options"
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_alter_table_options(self) -> bool:
         """Whether a table's options can be changed with ``ALTER TABLE``.
 
@@ -51,6 +57,12 @@ class BigQueryTableOptionsMixin:
         Evidence (fetched 2026-11-25):
         https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#alter_table_set_options_statement
         """
+        return True
+
+    def validate_alter_table_options_gate(self, expr: Any) -> bool:
+        """One check: ``ALTER TABLE ... SET OPTIONS`` is expressible."""
+        if not self.supports_alter_table_options():
+            raise UnsupportedFeatureError(self.name, "ALTER TABLE SET OPTIONS")
         return True
 
     # ------------------------------------------------------------------
@@ -69,8 +81,7 @@ class BigQueryTableOptionsMixin:
             ValueError: an option name or value is outside the documented
                 vocabulary, or the options are not a sequence of pairs.
         """
-        if not self.supports_alter_table_options():
-            raise UnsupportedFeatureError(self.name, "ALTER TABLE SET OPTIONS")
+        self.validate_alter_table_options_gate(expr)
         name_sql = self._table_option_name_sql(expr)
         assignments = self._table_option_assignments(expr.options)
         parts = ["ALTER TABLE"]

@@ -56,6 +56,10 @@ from typing import Any, Optional, Tuple
 class BigQueryNamespaceMixin:
     """The namespace levels a BigQuery name may carry, and what they may mean."""
 
+    #: No group-level master gate: catalog, catalog qualification and schema
+    #: qualification answer separate questions about separate name levels.
+    __capability_gate__ = False
+
     #: What goes between the name's levels. BigQuery writes
     #: ``project.dataset.table``, so this states the fact rather than leaning on
     #: core's default, which is what made the two-level shape implicit.

@@ -155,6 +155,10 @@ class BigQueryTypeSupportMixin:
     which is the same defect as dropping the field on the floor.
     """
 
+    #: A container: the type table and its per-type probes answer many
+    #: independent questions (one per type family), so there is no group gate.
+    __capability_kind__ = "container"
+
     # ------------------------------------------------------------------
     # Integer family — all four concepts are INT64 here
     # ------------------------------------------------------------------
@@ -1370,6 +1374,14 @@ class BigQueryStructMixin:
 
 class BigQueryArrayMixin:
     """BigQuery has native arrays (``ARRAY<...>``)."""
+
+    #: The group is addressed by the capability the probes name, not by the
+    #: module they happen to share with the rest of the type table.
+    __capability_group__ = "array"
+    #: No group-level gate here: the shared ``generic:array`` group owns the
+    #: renderer and the per-question probes, and these two are this backend's
+    #: own answers.
+    __capability_gate__ = False
 
     def supports_array(self) -> bool:
         return True

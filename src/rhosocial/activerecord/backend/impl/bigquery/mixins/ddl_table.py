@@ -23,6 +23,10 @@ from typing import Tuple
 class BigQueryTableMixin:
     """BigQuery's table-DDL answers and spelling."""
 
+    #: A container: the CREATE/ALTER/DROP table members answer many independent
+    #: questions and share one renderer, so there is no group-level gate.
+    __capability_kind__ = "container"
+
     def supports_table_comment(self) -> bool:
         """Whether an inline table comment is supported.
 

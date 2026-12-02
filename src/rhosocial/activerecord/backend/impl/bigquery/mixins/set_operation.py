@@ -25,6 +25,10 @@ _OP_SPELLINGS = {
 class BigQuerySetOperationMixin:
     """BigQuery's set-operation answers and spelling."""
 
+    #: No group-level master gate: the four operators answer separate
+    #: questions, and the formatter maps whichever one the node names.
+    __capability_gate__ = False
+
     def supports_union(self) -> bool:
         return True
 

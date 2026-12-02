@@ -29,6 +29,10 @@ if TYPE_CHECKING:  # pragma: no cover
 class BigQueryTrimMixin:
     """Mixin rendering the TRIM family as BigQuery's TRIM/LTRIM/RTRIM."""
 
+    #: A container: the TRIM spelling answers no capability question; the
+    #: direction has no probe because every BigQuery release has the function.
+    __capability_kind__ = "container"
+
     _TRIM_FUNCTIONS = {"BOTH": "TRIM", "LEADING": "LTRIM", "TRAILING": "RTRIM"}
 
     def format_trim_expression(self, expr: "TrimExpression") -> Tuple[str, Tuple]:

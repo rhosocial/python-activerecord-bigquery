@@ -55,6 +55,9 @@ class BigQueryIdentityColumnMixin:
     :class:`~...mixins.auto_increment.BigQueryAutoIncrementMixin`.
     """
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_identity_column(self) -> bool:
         """Whether BigQuery accepts a ``GENERATED ... AS IDENTITY`` column.
 
@@ -79,6 +82,18 @@ class BigQueryIdentityColumnMixin:
         A table can have at most one identity column, and the column must be a
         top-level INT64.
         """
+        return True
+
+    def validate_identity_column_gate(self, expr: "IdentityClause") -> bool:
+        """One check: an identity clause is expressible. Returns True or raises."""
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+        if not self.supports_identity_column():
+            raise UnsupportedFeatureError(
+                self.name,
+                "IDENTITY column",
+                f"{self.name} does not support IDENTITY columns.",
+            )
         return True
 
     def supports_identity_generation_always(self) -> bool:
@@ -222,11 +237,7 @@ class BigQueryIdentityColumnMixin:
         # A malformed two-spelling option is judged here, at render time, by
         # core's public validation rather than in the constructor.
         expr.validate()
-        if not self.supports_identity_column():
-            raise UnsupportedFeatureError(
-                self.name, "IDENTITY column",
-                f"{self.name} does not support IDENTITY columns."
-            )
+        self.validate_identity_column_gate(expr)
         generation = (expr.generation or "BY DEFAULT").upper()
         if generation == "ALWAYS" and not self.supports_identity_generation_always():
             raise UnsupportedFeatureError(

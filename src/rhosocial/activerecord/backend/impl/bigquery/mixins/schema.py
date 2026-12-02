@@ -2,7 +2,7 @@
 """BigQuery schema (dataset) DDL mixin."""
 from __future__ import annotations
 
-from typing import Tuple, TYPE_CHECKING
+from typing import Any, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
@@ -22,7 +22,16 @@ class BigQuerySchemaMixin:
     basic CREATE SCHEMA / DROP SCHEMA statements.
     """
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_schema(self) -> bool:
+        return True
+
+    def validate_schema_gate(self, expr: Any) -> bool:
+        """One check: named namespaces are expressible. Returns True or raises."""
+        if not self.supports_schema():
+            raise UnsupportedFeatureError(self.name, "schema (dataset) DDL")
         return True
 
     def supports_create_schema(self) -> bool:
@@ -86,6 +95,7 @@ class BigQuerySchemaMixin:
                 different kind of object would render as valid SQL.
             UnsupportedFeatureError: for clauses BigQuery does not have.
         """
+        self.validate_schema_gate(expr)
         if not isinstance(expr.schema, Schema):
             raise TypeError(
                 f"CreateSchemaStatement.schema must be a Schema, "
@@ -111,6 +121,7 @@ class BigQuerySchemaMixin:
             TypeError: ``expr.schema`` is not a Schema.
             UnsupportedFeatureError: for clauses BigQuery does not have.
         """
+        self.validate_schema_gate(expr)
         if not isinstance(expr.schema, Schema):
             raise TypeError(
                 f"DropSchemaStatement.schema must be a Schema, "

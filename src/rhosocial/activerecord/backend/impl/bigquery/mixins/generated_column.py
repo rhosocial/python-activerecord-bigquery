@@ -12,6 +12,10 @@ domain.
 class BigQueryGeneratedColumnMixin:
     """BigQuery's generated-column answers."""
 
+    #: No group-level master gate: generated / stored / virtual answer
+    #: independent questions, and this module renders nothing of its own.
+    __capability_gate__ = False
+
     def supports_generated_columns(self) -> bool:
         """BigQuery supports GENERATED ALWAYS AS columns."""
         return True

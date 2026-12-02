@@ -10,6 +10,10 @@ resolved them to ``bigquery:capabilities`` -- a catch-all that named no domain.
 class BigQueryWindowMixin:
     """BigQuery's window-function answers."""
 
+    #: No group-level master gate: window functions and the frame clause are
+    #: separate questions.
+    __capability_gate__ = False
+
     def supports_window_functions(self) -> bool:
         return True
 

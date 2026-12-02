@@ -209,6 +209,10 @@ class BigQueryPartitionMixin(PartitionMixin):
     it already rendered ``PARTITION BY``.
     """
 
+    #: No group-level master gate: the kind probes and the lifecycle
+    #: operation probes answer independent questions.
+    __capability_gate__ = False
+
     def supports_table_partitioning(self) -> bool:
         """Whether table partitioning is supported at the database level.
 

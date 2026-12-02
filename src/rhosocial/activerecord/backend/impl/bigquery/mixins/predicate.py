@@ -17,6 +17,10 @@ if TYPE_CHECKING:
 class BigQueryPredicateMixin:
     """BigQuery's LIKE spelling and ILIKE refusal."""
 
+    #: A container: the LIKE renderer answers no capability question of its own;
+    #: the ILIKE answer is its own separate group.
+    __capability_kind__ = "container"
+
     def format_like_predicate(self, expr: "LikePredicate") -> Tuple[str, tuple]:
         """Format a ``LIKE`` predicate, refusing the ``ILIKE`` spelling.
 
