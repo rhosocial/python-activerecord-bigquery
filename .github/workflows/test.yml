@@ -82,42 +82,55 @@ jobs:
       fail-fast: false
       max-parallel: 14
       matrix:
-        # One job per first-level feature directory. The suite's fixtures
-        # create tables once per session and truncate between tests, so a
-        # whole feature directory runs in one process against one emulator.
-        # Most first-level directories stay as one job. Four directories have
-        # a much higher per-test cost (many DML/DDL statements each) and are
-        # isolated so one slow directory cannot hold up a whole group.
+        # One job per feature directory, and one per subdirectory of the two
+        # large ones. The suite's fixtures create tables once per session and
+        # truncate between tests, so a directory runs in one process against
+        # one emulator. The emulator is a single SQLite-backed process: a job
+        # holding fourteen directories at xdist width 8 does not finish, so
+        # `basic` and `query` are split to their subdirectories instead of
+        # aggregated behind a `targets` list.
         feature:
           - adapters
           - backend
-          - basic
+          - basic/bulk_crud
+          - basic/crud
           - basic/crud_composite_pk
+          - basic/events
+          - basic/expressions
+          - basic/field_generation
+          - basic/fields
+          - basic/nopk
+          - basic/readonly
+          - basic/transaction
+          - basic/type_adapter
+          - basic/types
+          - basic/types_complex
+          - basic/types_long_content
           - cli_contracts
           - cte
           - ddl
           - logging
-          - query
+          - query/aggregate
+          - query/basic
+          - query/bigquery
+          - query/connection
+          - query/core
+          - query/cross_schema
+          - query/eager_loading
           - query/error_handling/test_error_handling.py
           - query/error_handling/test_error_handling_async.py
+          - query/joins
+          - query/json
+          - query/logging
+          - query/optimization
           - query/range_queries
+          - query/relation
+          - query/special
+          - query/typed_column
+          - query/window_functions
+          - query/worker
           - query_integration
           - setop
-        include:
-          # Exclude the four isolated slow directories from their parent job.
-          - feature: basic
-            targets: >-
-              basic/bulk_crud basic/crud basic/events basic/expressions
-              basic/field_generation basic/fields basic/nopk basic/readonly
-              basic/transaction basic/type_adapter basic/types
-              basic/types_complex basic/types_long_content
-          - feature: query
-            targets: >-
-              query/aggregate query/basic query/bigquery query/connection
-              query/core query/cross_schema query/eager_loading query/joins
-              query/json query/logging query/optimization query/special
-              query/typed_column query/window_functions query/worker
-              query/relation
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
