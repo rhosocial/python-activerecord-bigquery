@@ -17,6 +17,7 @@ help and what the dispatch must carry.
 import json
 
 import pytest
+
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnNullable,
     IndexColumnInfo,
@@ -37,6 +38,19 @@ from rhosocial.activerecord.backend.impl.bigquery.__main__ import main
 from rhosocial.activerecord.backend.impl.bigquery.cli import introspect as cli_introspect
 from rhosocial.activerecord.backend.impl.bigquery.introspection.types import (
     BigQueryRoutineInfo,
+)
+
+try:
+    from rhosocial.activerecord.backend.output_rich import RichOutputProvider  # noqa: F401
+except ImportError:  # rich is optional; without it the CLI falls back to json
+    RichOutputProvider = None
+
+# rich is optional, so the tests split two ways: the json tests assert content and
+# run unconditionally, and a test that asserts a *table* only means something when
+# rich is installed.
+requires_rich = pytest.mark.skipif(
+    RichOutputProvider is None,
+    reason="rich is not installed, so the CLI renders json instead of a table",
 )
 
 
@@ -367,11 +381,20 @@ def test_tables_as_tsv(built, capsys):
     assert "orders\tmy_dataset\tBASE_TABLE" in out
 
 
+@requires_rich
 def test_tables_as_table(built, capsys):
-    """``table`` is the default format; without rich it degrades to json."""
+    """The default format is a rich table; without rich it degrades to json.
+
+    Only the *appearance* is asserted, and only when rich is installed, because
+    that is the whole claim: a table was rendered. Reading a cell out of it is not
+    a stable assertion -- the console lays the table out to its own width, and a
+    wide row is truncated rather than wrapped -- so the content assertions live in
+    the json tests, which request json explicitly and do not depend on what is
+    installed.
+    """
     _run(["tables"])
     out = capsys.readouterr().out
-    assert "orders" in out
+    assert "┌" in out and "─" in out, "a rich table was expected:\n" + out
 
 
 def test_views_lists_views_as_json(built, capsys):
