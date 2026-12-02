@@ -11,20 +11,24 @@
 
 ## 安装
 
+* [安装](installation/README.md)
 * [安装指南](installation/installation.md)
 * [连接配置](installation/configuration.md)
 
 ## 快速入门
 
+* [快速入门](getting_started/README.md)
 * [快速开始](getting_started/quick_start.md)
 
 ## 建模
 
+* [建模](modeling/README.md)
 * [Schema 命名空间与 dataset](modeling/schema_namespace.md)
 * [BigQuery 字段类型](modeling/field_types.md)
 
 ## 查询
 
+* [查询](querying/README.md)
 * [查询 BigQuery 原生类型](querying/bigquery_types.md)
 * [时间表达式（`seconds_between`）](querying/seconds_between.md)
 
@@ -34,6 +38,7 @@
 
 ## 能力
 
+* [能力](capabilities/README.md)
 * [事务与 DML](capabilities/transactions.md)
 * [限制与不支持的功能](capabilities/limits.md)
 
@@ -43,6 +48,7 @@
 
 ## 命令行
 
+* [CLI 用法](cli/README.md)
 * [CLI 用法](cli.md)
 
 ## 测试
