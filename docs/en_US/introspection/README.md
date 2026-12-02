@@ -306,7 +306,12 @@ Fifteen types, and the advertised list is derived from the same mapping that gat
 
 `database`, `routines` and `partitions` are here because the dialect answers them and the CLI could not ask: `database` is the project-level question, `routines` is the persistent-function/procedure family, and `partitions` is one table's partition state in core's neutral shape — the scheme, the key and one bound per partition, with `null` for a table that is not partitioned. A CLI that could not ask what the dialect declares would be "answerable but unaskable".
 
-This command has **no `info` subcommand**, so there is no second output-format list: every `introspect` type takes `-o table` (the default), `json`, `csv` or `tsv`, and `--rich-ascii` switches the table borders to ASCII. There is also no `--limit`: `value-samples` is bounded by the introspector's own default (`VALUE_SAMPLE_LIMIT`, 100), so the number is not written in two places.
+This command has one output-format list — every `introspect` type takes `-o table`
+(the default), `json`, `csv` or `tsv`, and `--rich-ascii` switches the table borders to
+ASCII — and no `--limit`: `value-samples` is bounded by the introspector's own default
+(`VALUE_SAMPLE_LIMIT`, 100), so the number is not written in two places. The `info`
+subcommand answers a different question (the dialect's capability surface, not a
+catalogue family); see [Inspecting dialect support](../cli.md).
 
 NAME is required, optional or refused per type, and the rule for each lives in one table rather than inside the question that needs it. A missing `required` name is an incomplete invocation (exit 1); a name a type has no question for is a request the command declines (exit 2), never a parsed-and-dropped argument that would print a family listing under a one-object question. `value-samples` takes `--column`; `join-coverage` takes the left table as its NAME plus `--column`, `--right-table` and `--right-column`; a flag the chosen type does not read is refused (exit 2) rather than ignored.
 

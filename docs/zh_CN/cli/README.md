@@ -6,7 +6,8 @@
 python -m rhosocial.activerecord.backend.impl.bigquery
 ```
 
-其 `introspect` 子命令从 `INFORMATION_SCHEMA` 回答元数据问题（三个数据族则来自按量计费的扫描）。
+其 `info` 子命令报告方言的能力面，`introspect` 子命令从 `INFORMATION_SCHEMA`
+回答元数据问题（三个数据族则来自按量计费的扫描）。
 
 ## 连接参数
 
@@ -45,7 +46,9 @@ python -m rhosocial.activerecord.backend.impl.bigquery introspect value-samples 
 不提供 `ddl`，因为没有抽取语句。
 
 每种类型都接受 `-o table`（默认）、`json`、`csv` 或 `tsv`；`--rich-ascii` 把表格边框切换为 ASCII。
-没有 `info` 子命令，也没有 `--limit`：取值采样使用内省自身的默认值 100。
+没有 `--limit`：取值采样使用内省自身的默认值 100。
+
+`info` 的能力报告、来由状态与 `-vv` 细节见 [查看方言支持情况](../cli.md)。
 
 完整的类型表、NAME 规则与计费扫描警告见
 [数据库内省](../introspection/README.md)。
