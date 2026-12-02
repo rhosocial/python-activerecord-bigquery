@@ -267,6 +267,7 @@ def test_every_subcommand_is_registered():
         "column-profiles",
         "value-samples",
         "join-coverage",
+        "status",
     }
 
 

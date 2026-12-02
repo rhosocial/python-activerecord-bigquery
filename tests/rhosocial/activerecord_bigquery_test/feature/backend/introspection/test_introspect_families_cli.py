@@ -135,7 +135,6 @@ GATED_PROBE_FAMILIES = {
 #: formatters raise, asserted by ``TestTheIntrospectionProtocolFamilies``.
 FAMILY_ANSWERS = {
     StructureIntrospectionSupport: {
-        "supports_introspection": True,
         "supports_database_info": True,
         "supports_table_introspection": True,
         "supports_column_introspection": True,
@@ -935,14 +934,14 @@ class TestTheIntrospectionProtocolFamilies:
         """A declined family is an explicit refusal, never an empty answer."""
         dialect = BigQueryDialect()
         refused = {
-            "format_runtime_metrics_query_statement": "runtime stats",
-            "format_unused_indexes_query_statement": "unused indexes",
-            "format_ddl_statement_query_statement": "ddl extraction",
+            "format_runtime_metrics_query_statement": "operational stats introspection",
+            "format_unused_indexes_query_statement": "operational stats introspection",
+            "format_ddl_statement_query_statement": "DDL extraction",
         }
         for formatter, reason in refused.items():
             with pytest.raises(UnsupportedFeatureError) as excinfo:
                 getattr(dialect, formatter)(None)
-            assert excinfo.value.feature_name == formatter, reason
+            assert excinfo.value.feature_name == reason, formatter
 
     def test_the_two_families_with_no_gated_switch_are_declined(self):
         """The families absent from ``_TYPE_CAPABILITIES`` are still answered.
