@@ -49,7 +49,7 @@
 ## Command Line
 
 * [CLI usage](cli/README.md)
-* [CLI usage](cli.md)
+* [Inspecting dialect support](cli.md)
 
 ## Testing
 

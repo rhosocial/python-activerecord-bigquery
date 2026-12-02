@@ -347,7 +347,7 @@ def handle(args):
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
     backend = _build_backend(args)
 
-    if args.use_async:
+    if args.is_async:
         asyncio.run(_run_async(args, backend, provider))
     else:
         _run_sync(args, backend, provider)
@@ -363,7 +363,7 @@ def _build_backend(args):
     )
 
     config = resolve_connection_config_from_args(args)
-    backend_class = AsyncBigQueryBackend if args.use_async else BigQueryBackend
+    backend_class = AsyncBigQueryBackend if args.is_async else BigQueryBackend
     return backend_class(connection_config=config)
 
 

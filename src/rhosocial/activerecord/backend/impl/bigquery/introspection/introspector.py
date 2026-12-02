@@ -123,7 +123,7 @@ names and value spellings directly.
 import copy
 import warnings
 from datetime import datetime
-from typing import Any, Dict, List, NoReturn, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, NoReturn, Optional, Sequence, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.errors import DatabaseError
@@ -182,6 +182,12 @@ from .types import (
     BigQueryTableOptionInfo,
     BigQueryTableStorageInfo,
 )
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .status_introspector import (
+        AsyncBigQueryStatusIntrospector,
+        BigQueryStatusIntrospector,
+    )
 
 #: BigQuery's documented ``TABLES.table_type`` spellings, mapped onto the
 #: core enum. ``CLONE`` and ``SNAPSHOT`` are standard tables for the purpose
@@ -1375,6 +1381,22 @@ class BigQueryIntrospector(BigQueryIntrospectorMixin, AbstractIntrospector):
         # The full documented list is what a real BigQuery answers, so that is
         # what this manager asks until an endpoint proves otherwise.
         self.columns_projection: Tuple[str, ...] = COLUMNS_PROJECTION_FULL
+        self._status_instance: Optional["BigQueryStatusIntrospector"] = None
+
+    @property
+    def status(self) -> "BigQueryStatusIntrospector":
+        """BigQuery status introspector (lazily created).
+
+        The status family is not part of core's introspection surface, so it
+        is created beside this manager and shares its executor: the
+        aggregates run through ``backend.execute()`` exactly as the catalog
+        questions do, and there is no second connection path.
+        """
+        if self._status_instance is None:
+            from .status_introspector import BigQueryStatusIntrospector
+
+            self._status_instance = BigQueryStatusIntrospector(self._backend, self._executor)
+        return self._status_instance
 
     def list_columns(
         self, table_name: str, schema: Optional[str] = None
@@ -1905,6 +1927,22 @@ class AsyncBigQueryIntrospector(BigQueryIntrospectorMixin, AsyncAbstractIntrospe
         # The full documented list is what a real BigQuery answers, so that is
         # what this manager asks until an endpoint proves otherwise.
         self.columns_projection: Tuple[str, ...] = COLUMNS_PROJECTION_FULL
+        self._status_instance: Optional["AsyncBigQueryStatusIntrospector"] = None
+
+    @property
+    def status(self) -> "AsyncBigQueryStatusIntrospector":
+        """BigQuery status introspector (lazily created).
+
+        The async twin of :meth:`BigQueryIntrospector.status`: the same
+        family answers the same questions through the async executor, so a
+        connected async backend reports one project the same way the sync
+        backend does.
+        """
+        if self._status_instance is None:
+            from .status_introspector import AsyncBigQueryStatusIntrospector
+
+            self._status_instance = AsyncBigQueryStatusIntrospector(self._backend, self._executor)
+        return self._status_instance
 
     async def list_columns(
         self, table_name: str, schema: Optional[str] = None

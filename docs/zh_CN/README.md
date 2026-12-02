@@ -46,6 +46,7 @@ BigQuery 后端是 [rhosocial-activerecord](https://github.com/rhosocial/python-
 
 9. **[命令行](cli/README.md)**
     * **[CLI 用法](cli/README.md)**：`python -m rhosocial.activerecord.backend.impl.bigquery`
+    * **[查看方言支持情况](cli.md)**：能力面、来源状态与 `-vv`
 
 10. **[测试](testing/README.md)**
     * **[测试配置](testing/README.md)**：`goccy/bigquery-emulator`、匿名凭据与模拟器特有差异

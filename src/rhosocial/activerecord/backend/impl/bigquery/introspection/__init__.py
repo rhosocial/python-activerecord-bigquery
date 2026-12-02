@@ -8,8 +8,13 @@ from .executor import (
 )
 from .introspector import (
     AsyncBigQueryIntrospector,
-    BigQueryIntrospectorMixin,
     BigQueryIntrospector,
+    BigQueryIntrospectorMixin,
+)
+from .status_introspector import (
+    AsyncBigQueryStatusIntrospector,
+    BigQueryStatusIntrospector,
+    BigQueryStatusIntrospectorMixin,
 )
 from .types import (
     BigQueryDatasetInfo,
@@ -25,6 +30,9 @@ __all__ = [
     "AsyncBigQueryIntrospector",
     "BigQueryIntrospectorMixin",
     "BigQueryIntrospector",
+    "AsyncBigQueryStatusIntrospector",
+    "BigQueryStatusIntrospector",
+    "BigQueryStatusIntrospectorMixin",
     "BigQueryDatasetInfo",
     "BigQueryPartitionInfo",
     "BigQueryRoutineInfo",

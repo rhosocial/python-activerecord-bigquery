@@ -250,33 +250,35 @@ The probes do not test credentials either. A probe answers about the catalog, no
 
 ```bash
 # The project, and the datasets it holds
-python -m rhosocial.activerecord.backend.impl.bigquery introspect database \
+python -m rhosocial.activerecord.backend.impl.bigquery database \
   --project my-project
-python -m rhosocial.activerecord.backend.impl.bigquery introspect datasets \
+python -m rhosocial.activerecord.backend.impl.bigquery datasets \
   --project my-project
 
 # One dataset's tables, views and partitions
-python -m rhosocial.activerecord.backend.impl.bigquery introspect tables \
+python -m rhosocial.activerecord.backend.impl.bigquery tables \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect routines \
+python -m rhosocial.activerecord.backend.impl.bigquery routines \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect routines add_one \
+python -m rhosocial.activerecord.backend.impl.bigquery routines add_one \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect partitions orders \
+python -m rhosocial.activerecord.backend.impl.bigquery partitions orders \
   --project my-project --dataset my_dataset
 
 # What a column holds: both commands scan and both are billed
-python -m rhosocial.activerecord.backend.impl.bigquery introspect column-profiles orders \
+python -m rhosocial.activerecord.backend.impl.bigquery column-profiles orders \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect value-samples orders \
+python -m rhosocial.activerecord.backend.impl.bigquery value-samples orders \
   --column status --project my-project --dataset my_dataset
 
 # The families this backend declines -- refused, not answered with an empty row
-python -m rhosocial.activerecord.backend.impl.bigquery introspect unused-indexes \
+python -m rhosocial.activerecord.backend.impl.bigquery unused-indexes \
   --project my-project --dataset my_dataset
 ```
 
-Connection settings come from flags or from the environment: `--project` (`BIGQUERY_PROJECT` or `GOOGLE_CLOUD_PROJECT`), `--dataset` (`BIGQUERY_DATASET`), `--location` (`BIGQUERY_LOCATION`), `--credentials-path` (`BIGQUERY_CREDENTIALS_PATH` or `GOOGLE_APPLICATION_CREDENTIALS`), `--credentials-json` (`BIGQUERY_CREDENTIALS_JSON`), `--api-endpoint` (`BIGQUERY_API_ENDPOINT`, e.g. `http://localhost:9050` for the emulator). `--use-async` runs the same commands through the async backend.
+Every family is a top-level subcommand -- `tables`, not `introspect tables`.
+
+Connection settings come from flags or from the environment: `--project` (`BIGQUERY_PROJECT` or `GOOGLE_CLOUD_PROJECT`), `--dataset` (`BIGQUERY_DATASET`), `--location` (`BIGQUERY_LOCATION`), `--credentials-path` (`BIGQUERY_CREDENTIALS_PATH` or `GOOGLE_APPLICATION_CREDENTIALS`), `--credentials-json` (`BIGQUERY_CREDENTIALS_JSON`), `--api-endpoint` (`BIGQUERY_API_ENDPOINT`, e.g. `http://localhost:9050` for the emulator). `--async` (or the historical `--use-async`) runs the same commands through the async backend, and `--named-connection` plus `--conn-param` selects a named connection instead of the explicit flags.
 
 `--dataset` selects the dataset every question is scoped to, and it is the same argument the schema parameter carries, because the two are the same level. `database` is the one question scoped to the project instead, because `@@project_id` names the project and no dataset.
 
@@ -306,7 +308,7 @@ Fifteen types, and the advertised list is derived from the same mapping that gat
 
 `database`, `routines` and `partitions` are here because the dialect answers them and the CLI could not ask: `database` is the project-level question, `routines` is the persistent-function/procedure family, and `partitions` is one table's partition state in core's neutral shape — the scheme, the key and one bound per partition, with `null` for a table that is not partitioned. A CLI that could not ask what the dialect declares would be "answerable but unaskable".
 
-This command has one output-format list — every `introspect` type takes `-o table`
+Every introspection family takes `-o table`
 (the default), `json`, `csv` or `tsv`, and `--rich-ascii` switches the table borders to
 ASCII — and no `--limit`: `value-samples` is bounded by the introspector's own default
 (`VALUE_SAMPLE_LIMIT`, 100), so the number is not written in two places. The `info`

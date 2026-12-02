@@ -246,6 +246,12 @@ def test_every_subcommand_is_registered():
 
     assert set(COMMAND_NAMES) == {
         "info",
+        "query",
+        "named-expression",
+        "named-procedure",
+        "named-procedure-graph",
+        "named-migration",
+        "named-connection",
         "tables",
         "views",
         "routines",
