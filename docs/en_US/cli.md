@@ -8,11 +8,17 @@ connected, what a project's catalogue actually holds.
 python -m rhosocial.activerecord.backend.impl.bigquery --help
 ```
 
-Subcommands: `info`, `tables`, `views`, `routines`, `columns`, `datasets`,
+Subcommands: `info`, `query`, `status`, the five `named-*` commands
+(`named-expression`, `named-procedure`, `named-procedure-graph`,
+`named-migration`, `named-connection`), and fifteen **top-level**
+introspection families: `tables`, `views`, `routines`, `columns`, `datasets`,
 `database`, `partitions`, `unused-indexes`, `table-stats`, `runtime`,
 `index-stats`, `dependencies`, `column-profiles`, `value-samples`,
-`join-coverage`. `info` is the only one that connects to nothing; every other
-name is an introspection question defined in the package's `cli/introspect.py`.
+`join-coverage`. `info` is the only one that connects to nothing; `query`,
+`status` and the four statement-running `named-*` commands use a live project,
+`named-connection` manages configuration instead, and each introspection name
+is a question defined in the package's `cli/introspect.py`.
+There is no wrapping `introspect` command: the families are spelled directly.
 
 ## `info`: no database needed
 
@@ -146,16 +152,38 @@ the table tests, so the rendering path is now exercised on every push.
 `--rich-ascii` switches table borders to ASCII for the introspection commands;
 `info` accepts the flag but draws no tables, so it has no effect there.
 
-## After connecting: the introspection commands
+## After connecting: the commands that use it
 
 `info` reports what the **dialect class** answers; the JSON names it in
-`capability_surface.dialect_class`. Everything else asks a live project a
+`capability_surface.dialect_class`. The commands below ask a live project a
 question, so the server (or emulator) needs a connection.
 
-There is no `status` subcommand here, and none is missing: this backend exposes
-no server variables, and `info` says so in its `server` section
-(`connected: false`, plus the reason in `source`). The live half of the page is
-purely introspection.
+`query` runs SQL from its positional argument, `-f/--file` or stdin. BigQuery
+executes a multi-statement script as one job, so the SQL is passed through as
+written. `named-expression`, `named-procedure`, `named-procedure-graph` and
+`named-migration` take a Python qualified name and delegate to the shared
+implementation the other backends use. `named-connection` lists, shows or
+resolves a named connection and needs no connection of its own.
+
+`status` reports the families BigQuery can answer rather than pretending it is
+a traditional server. Its five types are `all` (the default), `config`,
+`performance`, `storage` and `databases`. `config` is the client-side
+connection configuration — BigQuery exposes no server variables, so the
+report says that in each item's description rather than inventing a
+`SHOW VARIABLES` equivalent. `performance` aggregates the project's
+`INFORMATION_SCHEMA.JOBS_BY_PROJECT` rows for the last 24 hours (job count,
+bytes processed and slot milliseconds); `storage` sums
+`INFORMATION_SCHEMA.TABLE_STORAGE` for total and active logical bytes, and is
+empty with the reason when no `--location` is configured, because the
+documented region-qualified view is the only one this backend can address
+without guessing a project's region. `databases` maps the project's datasets
+onto the common database shape; users are not listed because a BigQuery user
+is an IAM identity, not a catalog object.
+
+The two aggregate statements were reviewed against the vendor documentation
+and are rendered with the same `region-...` qualifier as the other regional
+views. They have not been executed against a live project, so verify the
+columns on the first run.
 
 Connection settings come from flags or the environment: `--project`
 (`BIGQUERY_PROJECT` or `GOOGLE_CLOUD_PROJECT`), `--dataset` (`BIGQUERY_DATASET`),
@@ -163,7 +191,10 @@ Connection settings come from flags or the environment: `--project`
 (`BIGQUERY_CREDENTIALS_PATH` or `GOOGLE_APPLICATION_CREDENTIALS`),
 `--credentials-json` (`BIGQUERY_CREDENTIALS_JSON`) and `--api-endpoint`
 (`BIGQUERY_API_ENDPOINT`, e.g. `http://localhost:9050` for the emulator).
-`--use-async` runs the same commands through the async backend. Output is
+`--use-async` and `--async` run the same commands through the async backend.
+`--named-connection` names a connection from a Python module, and
+`--conn-param KEY=VALUE` overrides its fields; a named connection takes
+precedence over the explicit flags. Output is
 `-o table` (default), `json`, `csv` or `tsv`, with `--rich-ascii` for borders.
 
 Unlike `info`, none of these fabricates an answer. A run with an endpoint but no
@@ -249,6 +280,7 @@ dialect class' module, which is where the `bigquery:` group prefixes come from.
 - **[Capability boundaries](introduction/capability_boundaries.md)** — what this
   dialect supports and what it refuses instead of emulating
 - **[Database introspection](introspection/README.md)** — the questions behind
-  every non-`info` subcommand
+  the introspection families
+- **[CLI usage](cli/README.md)** — connection flags and the other subcommands
 - **[The Generic and Specific Layers](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/backend/capability-surface.md)** —
   groups, provenance states and composition strategies

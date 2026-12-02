@@ -7,10 +7,14 @@ BigQuery 后端自带一个 CLI，用于在不写代码的情况下查看"这个
 python -m rhosocial.activerecord.backend.impl.bigquery --help
 ```
 
-子命令：`info`、`tables`、`views`、`routines`、`columns`、`datasets`、`database`、
-`partitions`、`unused-indexes`、`table-stats`、`runtime`、`index-stats`、`dependencies`、
-`column-profiles`、`value-samples`、`join-coverage`。其中 `info` 是唯一不连接任何服务的命令；
-其余名称都是定义在包内 `cli/introspect.py` 里的内省问题。
+子命令：`info`、`query`、`status`、五个 `named-*` 命令（`named-expression`、
+`named-procedure`、`named-procedure-graph`、`named-migration`、
+`named-connection`），以及十五个**顶层**内省族：`tables`、`views`、`routines`、
+`columns`、`datasets`、`database`、`partitions`、`unused-indexes`、`table-stats`、
+`runtime`、`index-stats`、`dependencies`、`column-profiles`、`value-samples`、
+`join-coverage`。其中 `info` 是唯一不连接任何服务的命令；`query`、`status` 与四个会执行语句的
+`named-*` 命令使用真实项目，`named-connection` 则只管理配置，其余名称都是定义在包内
+`cli/introspect.py` 里的内省问题。没有包裹一层的 `introspect` 命令：各族直接拼写。
 
 ## `info`：不需要数据库
 
@@ -124,21 +128,37 @@ CI 的 `Rich rendering smoke` 步骤会安装 rich 并运行表格测试，因�
 被执行。`--rich-ascii` 用于把内省命令的表格边框换成 ASCII；`info` 接受这个参数但不画表，
 所以对它没有影响。
 
-## 连上之后：内省命令
+## 连上之后：要使用连接的子命令
 
-`info` 说的是**方言类**的答案，JSON 在 `capability_surface.dialect_class` 里点名它。其余
+`info` 说的是**方言类**的答案，JSON 在 `capability_surface.dialect_class` 里点名它。下面这些
 命令都要向一个真实项目提问，因此服务器（或模拟器）需要连接。
 
-这里没有 `status` 子命令，也不是缺了什么：本后端不暴露服务器变量，`info` 的 `server` 一节
-把这件事说清楚了（`connected: false`，原因写在 `source` 里）。本页"活"的那一半只有内省。
+`query` 从位置参数、`-f/--file` 或 stdin 取得 SQL。BigQuery 把多语句脚本当作一个作业执行，
+因此 SQL 原样传入。`named-expression`、`named-procedure`、`named-procedure-graph` 与
+`named-migration` 接受 Python 限定名，并委托给其它后端共用的同一套实现。
+`named-connection` 列出、展示或解析命名连接，自身不需要连接。
+
+`status` 报告 BigQuery 真正能回答的那几类信息，而不是把它当作传统服务器。它的五种类型是
+`all`（默认）、`config`、`performance`、`storage` 与 `databases`。`config` 是客户端侧的
+连接配置——BigQuery 不暴露服务器变量，所以每一项的描述都明确写出这一点，而不是编造一个
+`SHOW VARIABLES` 等价物。`performance` 聚合项目最近 24 小时的
+`INFORMATION_SCHEMA.JOBS_BY_PROJECT`（作业数、处理字节数与槽位毫秒数）；`storage` 汇总
+`INFORMATION_SCHEMA.TABLE_STORAGE` 的总逻辑字节与活跃逻辑字节，未配置 `--location` 时返回
+空结果并在 `extra` 中写出原因，因为本后端只能寻址文档规定的区域限定视图，无法从项目 ID 推断
+区域。`databases` 把项目的 dataset 映射为通用的数据库形状；用户不列出，因为 BigQuery 的用户
+是 IAM 身份，不是目录对象。
+
+两条聚合语句按厂商文档审阅，并沿用其它区域视图相同的 `region-...` 限定符；它们没有在真实
+项目上执行过，首次运行时请核对列名。
 
 连接设置来自命令行参数或环境变量：`--project`（`BIGQUERY_PROJECT` 或
 `GOOGLE_CLOUD_PROJECT`）、`--dataset`（`BIGQUERY_DATASET`）、`--location`
 （`BIGQUERY_LOCATION`）、`--credentials-path`（`BIGQUERY_CREDENTIALS_PATH` 或
 `GOOGLE_APPLICATION_CREDENTIALS`）、`--credentials-json`（`BIGQUERY_CREDENTIALS_JSON`）、
 `--api-endpoint`（`BIGQUERY_API_ENDPOINT`，模拟器用 `http://localhost:9050`）。
-`--use-async` 让同一批命令走异步后端。输出格式为 `-o table`（默认）、`json`、`csv` 或
-`tsv`，`--rich-ascii` 控制边框。
+`--use-async` 与 `--async` 让同一批命令走异步后端。`--named-connection` 指定来自
+Python 模块的命名连接，`--conn-param KEY=VALUE` 覆盖它的字段；命名连接优先于显式参数。
+输出格式为 `-o table`（默认）、`json`、`csv` 或 `tsv`，`--rich-ascii` 控制边框。
 
 与 `info` 不同，这些命令都不编造答案。只给了端点、没给凭据的运行会停在连接阶段——对着本地
 模拟器端点实测：
@@ -210,5 +230,6 @@ detailed = describe_dialect(BigQueryDialect(), include_member_detail=True)  # �
 
 - **[能力边界](introduction/capability_boundaries.md)** —— 本方言支持什么、拒绝什么而不是
   假装支持
-- **[数据库内省](introspection/README.md)** —— 所有非 `info` 子命令背后的那些问题
+- **[数据库内省](introspection/README.md)** —— 各内省族背后的那些问题
+- **[CLI 用法](cli/README.md)** —— 连接参数与其余子命令
 - **[通用层与具体层](https://github.com/Rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/capability-surface.md)** —— 能力组、来由状态与组合策略

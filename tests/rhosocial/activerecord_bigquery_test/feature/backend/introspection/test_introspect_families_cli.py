@@ -204,7 +204,7 @@ def _args(command: str, name: Optional[str] = None, **overrides) -> argparse.Nam
         command=command,
         name=name,
         dataset="my_dataset",
-        use_async=False,
+        is_async=False,
         include_system=False,
         column=None,
         right_table=None,
@@ -1057,7 +1057,7 @@ class TestTheAsyncPath:
         _run_async(
             monkeypatch,
             introspector,
-            _args(command, **args_kwargs, use_async=True),
+            _args(command, **args_kwargs, is_async=True),
             gate_open=True,
         )
 
@@ -1072,7 +1072,7 @@ class TestTheAsyncPath:
         )
         introspector = _AsyncRecordingIntrospector({"list_column_data_profiles": [profile]})
 
-        _run_async(monkeypatch, introspector, _args("column-profiles", "orders", use_async=True))
+        _run_async(monkeypatch, introspector, _args("column-profiles", "orders", is_async=True))
 
         assert "bills by bytes read" in capsys.readouterr().err
 

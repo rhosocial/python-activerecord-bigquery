@@ -250,33 +250,35 @@ BigQuery 不通过 SQL 报告服务器发行版，本后端的版本是功能级
 
 ```bash
 # 项目本身，以及它拥有的 dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect database \
+python -m rhosocial.activerecord.backend.impl.bigquery database \
   --project my-project
-python -m rhosocial.activerecord.backend.impl.bigquery introspect datasets \
+python -m rhosocial.activerecord.backend.impl.bigquery datasets \
   --project my-project
 
 # 一个 dataset 的表、视图与分区
-python -m rhosocial.activerecord.backend.impl.bigquery introspect tables \
+python -m rhosocial.activerecord.backend.impl.bigquery tables \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect routines \
+python -m rhosocial.activerecord.backend.impl.bigquery routines \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect routines add_one \
+python -m rhosocial.activerecord.backend.impl.bigquery routines add_one \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect partitions orders \
+python -m rhosocial.activerecord.backend.impl.bigquery partitions orders \
   --project my-project --dataset my_dataset
 
 # 一列装了什么：两个命令都会扫描，也都会计费
-python -m rhosocial.activerecord.backend.impl.bigquery introspect column-profiles orders \
+python -m rhosocial.activerecord.backend.impl.bigquery column-profiles orders \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect value-samples orders \
+python -m rhosocial.activerecord.backend.impl.bigquery value-samples orders \
   --column status --project my-project --dataset my_dataset
 
 # 本后端拒绝的族——被拒绝，而不是回答一行空结果
-python -m rhosocial.activerecord.backend.impl.bigquery introspect unused-indexes \
+python -m rhosocial.activerecord.backend.impl.bigquery unused-indexes \
   --project my-project --dataset my_dataset
 ```
 
-连接设置来自命令行参数或环境变量：`--project`（`BIGQUERY_PROJECT` 或 `GOOGLE_CLOUD_PROJECT`）、`--dataset`（`BIGQUERY_DATASET`）、`--location`（`BIGQUERY_LOCATION`）、`--credentials-path`（`BIGQUERY_CREDENTIALS_PATH` 或 `GOOGLE_APPLICATION_CREDENTIALS`）、`--credentials-json`（`BIGQUERY_CREDENTIALS_JSON`）、`--api-endpoint`（`BIGQUERY_API_ENDPOINT`，例如模拟器的 `http://localhost:9050`）。`--use-async` 让同样的命令走异步后端。
+每个族都是顶层子命令——写成 `tables`，而不是 `introspect tables`。
+
+连接设置来自命令行参数或环境变量：`--project`（`BIGQUERY_PROJECT` 或 `GOOGLE_CLOUD_PROJECT`）、`--dataset`（`BIGQUERY_DATASET`）、`--location`（`BIGQUERY_LOCATION`）、`--credentials-path`（`BIGQUERY_CREDENTIALS_PATH` 或 `GOOGLE_APPLICATION_CREDENTIALS`）、`--credentials-json`（`BIGQUERY_CREDENTIALS_JSON`）、`--api-endpoint`（`BIGQUERY_API_ENDPOINT`，例如模拟器的 `http://localhost:9050`）。`--async`（或历史拼写 `--use-async`）让同样的命令走异步后端；`--named-connection` 加 `--conn-param` 用命名连接取代显式参数。
 
 `--dataset` 选择每个问题所限定的 dataset，它与 schema 参数承载的是同一个东西，因为二者是同一层级。`database` 是唯一限定到项目的问题，因为 `@@project_id` 命名的是项目，而不是 dataset。
 
@@ -306,7 +308,7 @@ python -m rhosocial.activerecord.backend.impl.bigquery introspect unused-indexes
 
 `database`、`routines` 与 `partitions` 之所以在这里，是因为方言回答了它们、CLI 却问不到：`database` 是项目级的问题，`routines` 是持久化函数/存储过程族，`partitions` 是一张表在核心中性形状下的分区状态——方案、键与每个分区一个边界，未分区表回答 `null`。一个问不到方言所声明内容的 CLI，就是"能回答却无法提问"。
 
-该命令只有一份输出格式清单：每个 `introspect` 类型都支持 `-o table`（默认）、`json`、`csv` 或 `tsv`，
+每个内省族都支持 `-o table`（默认）、`json`、`csv` 或 `tsv`，
 `--rich-ascii` 把表格边框换成 ASCII；也没有 `--limit`：`value-samples` 由内省器自己的默认值
 （`VALUE_SAMPLE_LIMIT`，100）界定，因此这个数字不会被写两遍。`info` 子命令回答的是另一个问题
 （方言的能力面，而不是某个 catalogue 族），见 [查看方言支持情况](../cli.md)。
