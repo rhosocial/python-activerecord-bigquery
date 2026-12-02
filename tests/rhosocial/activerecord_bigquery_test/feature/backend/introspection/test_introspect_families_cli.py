@@ -61,6 +61,14 @@ from rhosocial.activerecord.backend.impl.bigquery.introspection.types import (
 from rhosocial.activerecord.backend.impl.bigquery.mixins import (
     introspection as mixins_introspection,
 )
+from support.rich_env import no_rich
+
+#: Every assertion here is about what the CLI asked and what it reported -- the
+#: method a family reaches, the arguments that arrived, the row it printed. That
+#: is the JSON deliverable of the no-rich run; with rich the default ``-o table``
+#: replaces the text, and the rendering itself is smoked in
+#: ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 #: The eight families this change wires, and the switch that gates each.
 #: The dialect declares three of them; the rest it declines, and the refusal
