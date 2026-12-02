@@ -1,0 +1,4 @@
+root: ./docs
+structure:
+  readme: LANGS.md
+  summary: LANGS.md
