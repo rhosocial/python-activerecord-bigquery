@@ -147,6 +147,14 @@ jobs:
           echo "emulator did not become ready" >&2
           exit 1
 
+      - name: Compute the coverage file name
+        # GitHub's expression language has no replace(). Matrix values contain
+        # slashes (``query/error_handling/test_error_handling.py``), which
+        # cannot appear in a file name, so the sanitiser is a shell step.
+        run: echo "COVERAGE_NAME=${FEATURE//\//_}" >> "$GITHUB_ENV"
+        env:
+          FEATURE: ${{ matrix.feature }}
+
       - name: Run ${{ matrix.feature }} tests
         env:
           PYTHONPATH: tests
@@ -168,13 +176,13 @@ jobs:
             -q -p no:warnings -o asyncio_mode=auto \
             -n 8 --dist=loadgroup \
             --cov=rhosocial.activerecord.backend.impl.bigquery \
-            --cov-branch --cov-report=xml:coverage-${{ replace(matrix.feature, '/', '_') }}.xml
+            --cov-branch --cov-report=xml:coverage-$COVERAGE_NAME.xml
 
       - name: Upload coverage
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage-${{ replace(matrix.feature, '/', '_') }}.xml
-          flags: unittests,python-3.14,bigquery-${{ replace(matrix.feature, '/', '_') }}
-          name: codecov-bigquery-${{ replace(matrix.feature, '/', '_') }}
+          files: ./coverage-${{ env.COVERAGE_NAME }}.xml
+          flags: unittests,python-3.14,bigquery-${{ env.COVERAGE_NAME }}
+          name: codecov-bigquery-${{ env.COVERAGE_NAME }}
           fail_ci_if_error: false
