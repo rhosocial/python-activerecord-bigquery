@@ -109,21 +109,21 @@ Phase 2b's:
 """
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
 )
+from .specific_column_type_suggestion import BigQuerySpecificColumnTypeSuggestionMixin
 
 __all__ = ["BigQueryColumnTypeSuggestionMixin"]
 
 
-class BigQueryColumnTypeSuggestionMixin:
+class BigQueryColumnTypeSuggestionMixin(BigQuerySpecificColumnTypeSuggestionMixin):
     """BigQuery's answer to the column-type suggestion protocol.
 
     The rebuilt core declares no generic common-type table and no
     ``ColumnTypeMixin`` to sit behind this one, so this is a standalone mixin:
     :meth:`suggest_column_types` here is the answer the model layer reads for
-    every framework-committed type, and
-    :meth:`suggest_extra_column_types` stays empty because this backend models
-    no Python type of its own.
+    every framework-committed type, and the extra half is inherited from
+    ``BigQuerySpecificColumnTypeSuggestionMixin`` -- empty, because this backend
+    models no Python type of its own.
 
     Evidence level for the whole table is 文档（待云验） -- see the module
     docstring. Nothing there was measured against a server.
@@ -139,7 +139,3 @@ class BigQueryColumnTypeSuggestionMixin:
         from ..mixins.column_type import BIGQUERY_COLUMN_TYPES
 
         return ColumnTypeSuggestion(table=dict(BIGQUERY_COLUMN_TYPES))
-
-    def suggest_extra_column_types(self) -> ExtraColumnTypeSuggestion:
-        """No backend-owned extra column types."""
-        return ExtraColumnTypeSuggestion(table={})

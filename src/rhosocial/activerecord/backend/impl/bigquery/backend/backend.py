@@ -25,7 +25,7 @@ from ..config import BigQueryConnectionConfig
 from ..dialect import BigQueryDialect
 from ..suggestion import (
     BigQueryDataAdapterSuggestionMixin,
-    BigQueryExtraDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
 )
 from ..transaction import BigQueryTransactionManager
 from .qualified_names import BigQueryQualifiedNameMixin
@@ -352,7 +352,7 @@ class BigQueryBackend(
     IntrospectorBackendMixin,
     BigQueryQualifiedNameMixin,
     BigQueryDataAdapterSuggestionMixin,
-    BigQueryExtraDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
     StorageBackend,
 ):
     """BigQuery-specific backend (synchronous).

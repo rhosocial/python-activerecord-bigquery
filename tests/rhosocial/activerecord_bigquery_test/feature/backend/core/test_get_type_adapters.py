@@ -85,7 +85,7 @@ def test_inventory_includes_the_bigquery_specific_adapters(backend):
 def test_adapter_suggestions_are_unchanged(backend):
     from rhosocial.activerecord.backend.suggestion.definitions import (
         DataAdapterSuggestion,
-        ExtraDataAdapterSuggestion,
+        SpecificDataAdapterSuggestion,
     )
     from rhosocial.activerecord.backend.suggestion.protocols import DataAdapterSuggestionSupport
 
@@ -95,8 +95,8 @@ def test_adapter_suggestions_are_unchanged(backend):
     assert isinstance(suggestion.table, dict)
     assert suggestion.table
     assert backend.suggest_data_adapters().table == suggestion.table
-    extra = backend.suggest_extra_data_adapters()
-    assert isinstance(extra, ExtraDataAdapterSuggestion)
+    extra = backend.suggest_specific_data_adapters()
+    assert isinstance(extra, SpecificDataAdapterSuggestion)
     assert extra.table == {}
 
 

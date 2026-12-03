@@ -21,7 +21,7 @@ from ..config import BigQueryConnectionConfig
 from ..dialect import BigQueryDialect
 from ..suggestion import (
     BigQueryDataAdapterSuggestionMixin,
-    BigQueryExtraDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
 )
 from ..async_transaction import AsyncBigQueryTransactionManager
 from .backend import (
@@ -36,7 +36,7 @@ class AsyncBigQueryBackend(
     IntrospectorBackendMixin,
     BigQueryQualifiedNameMixin,
     BigQueryDataAdapterSuggestionMixin,
-    BigQueryExtraDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
     AsyncStorageBackend,
 ):
     """BigQuery native async backend.
