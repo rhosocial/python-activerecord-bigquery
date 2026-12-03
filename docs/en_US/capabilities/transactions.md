@@ -26,6 +26,19 @@ returns no rows. To get the affected rows back, either issue a separate `SELECT`
 same predicate or express the operation as a `MERGE`. This is a service limitation, not a
 setting that can be enabled.
 
+The dialect's `suggest_dml_returning` answers per operation:
+
+| Operation | Answer |
+|---|---|
+| `INSERT` | single-column integer database-generated key → `LAST_INSERT_ID`; caller key → `FOLLOW_UP` after the write by primary key; natural key → `FOLLOW_UP` after the write by natural key; otherwise `NONE` |
+| `UPDATE` | caller key → `FOLLOW_UP` after the write by primary key; otherwise `FOLLOW_UP` after the write by the write predicate |
+| `DELETE` | caller key → `FOLLOW_UP` before the write by primary key; otherwise `FOLLOW_UP` before the write by the write predicate |
+
+`INSERT` and `UPDATE` read **after** the write: the row exists, and the read refreshes the
+instance from the stored values. `DELETE` reads **before** the write, because once the
+statement commits the row cannot be found afterwards; a `DELETE` is never offered an
+after-write read.
+
 When the primary key is a single, integer, database-generated column, the backend fills
 it itself (`MAX(pk) + 1`) and reports the first value through `QueryResult.last_insert_id`.
 The dialect's `suggest_dml_returning` describes that as `LAST_INSERT_ID`:
@@ -34,8 +47,27 @@ The dialect's `suggest_dml_returning` describes that as `LAST_INSERT_ID`:
 - `bulk_create` → `scope=FIRST_OF_BATCH` — only the first id is reliable, and
   `first + j` is a best-effort assumption.
 
-Any other key shape falls back to `FOLLOW_UP` (natural/caller key, same transaction) or
-`NONE`. See the core
+### The follow-up recipe
+
+`FOLLOW_UP` is never a bare promise. `DMLReturningSuggestion.follow_up` carries a
+`FollowUpReadPlan` that makes the read executable:
+
+| Field | BigQuery's value |
+|---|---|
+| `timing` | `AFTER_WRITE` for `INSERT`/`UPDATE`; `BEFORE_WRITE` for `DELETE` |
+| `key_source` | `PRIMARY_KEY` when the caller supplied the key, `NATURAL_KEY` for an `INSERT` with a declared natural key, otherwise `WRITE_PREDICATE` |
+| `columns` | `ANY` — the read needs the whole row |
+| `scope` | `SINGLE`; a batch repeats the recipe once per row |
+| `consistency` | `SAME_SESSION` for the `INSERT` after-write; `SAME_TRANSACTION` for `UPDATE` and `DELETE` |
+
+An `INSERT` follow-up relies on the session seeing its own write, so it needs no explicit
+transaction. An `UPDATE` read must see the row exactly as the write leaves it, and a
+`DELETE` pre-read must see the row before it disappears; both share the write's
+transaction for that guarantee.
+
+A `NONE` answer is the writable table with no key to read back by; it carries no recipe,
+and a recipe on any non-`FOLLOW_UP` answer is rejected when the suggestion is constructed.
+See the core
 [DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
 chapter for the full decision flow.
 
