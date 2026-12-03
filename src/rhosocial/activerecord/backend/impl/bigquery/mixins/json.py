@@ -24,7 +24,7 @@ class BigQueryJSONOperationsMixin:
     #: The JSON path functions BigQuery spells this way. Declared so the
     #: "no foreign syntax" contract can tell a function this dialect has from
     #: one it inherited; the same tuple feeds ``suggest_functions`` (in
-    #: ``general_suggestions.py``, which reads it off the dialect instance).
+    #: ``suggestion/function_suggestion.py``, which reads it off the instance).
     #:
     #: There is no ``supports_json_function(name)`` probe: a support switch is
     #: parameterless, and the formatter below does not need a name lookup.
