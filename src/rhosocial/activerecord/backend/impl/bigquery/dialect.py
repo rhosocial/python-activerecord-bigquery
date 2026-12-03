@@ -117,7 +117,10 @@ from .mixins import (
     BigQueryTrimMixin,
     BigQueryLiteralValueMixin,
 )
-from .suggestion import BigQueryDMLReturningSuggestionMixin
+from .suggestion import (
+    BigQueryDMLReturningSuggestionMixin,
+    BigQueryGeneratedKeySuggestionMixin,
+)
 
 
 class BigQueryDialect(
@@ -140,6 +143,11 @@ class BigQueryDialect(
     # other backend suggestion mixins ahead of SQLDialectBase without
     # intercepting __init__ (strict_validation stays set).
     BigQueryGeneratedValueSuggestionMixin,
+    # Generated key: the client-supplied default (any) and the documented
+    # identity clause for an explicit IDENTITY request. A plain class, so it
+    # intercepts no __init__; AUTO_INCREMENT / SERIAL / SEQUENCE are refused
+    # with the mechanisms this dialect does offer, never substituted.
+    BigQueryGeneratedKeySuggestionMixin,
     # Partition lifecycle: BigQuery has no partition-level DDL, so only build
     # and table_drop carry a real mechanism; the rest answer explicit False.
     BigQueryPartitionBuildSuggestionMixin,
