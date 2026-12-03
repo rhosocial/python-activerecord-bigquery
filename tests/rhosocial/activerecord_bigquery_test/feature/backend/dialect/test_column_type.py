@@ -38,7 +38,7 @@ from rhosocial.activerecord.backend.adapters import (
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnTypeSuggestion,
-    ExtraColumnTypeSuggestion,
+    SpecificColumnTypeSuggestion,
     SubstituteTypeSuggestion,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import ColumnTypeSuggestionSupport
@@ -183,7 +183,7 @@ class TestTableCompleteness:
     def test_the_dialect_carries_the_mixin(self, dialect):
         assert isinstance(dialect, ColumnTypeSuggestionSupport)
         assert callable(dialect.suggest_column_types)
-        assert callable(dialect.suggest_extra_column_types)
+        assert callable(dialect.suggest_specific_column_types)
 
     def test_the_bigquery_mixin_is_a_standalone_protocol_answer(self, dialect):
         """Core deleted its inherited table mixin; the backend answers the protocol itself.
@@ -195,7 +195,7 @@ class TestTableCompleteness:
         mixin = _column_type_mixin(dialect)()
         assert isinstance(mixin, ColumnTypeSuggestionSupport)
         assert isinstance(mixin.suggest_column_types(), ColumnTypeSuggestion)
-        assert isinstance(mixin.suggest_extra_column_types(), ExtraColumnTypeSuggestion)
+        assert isinstance(mixin.suggest_specific_column_types(), SpecificColumnTypeSuggestion)
 
     def test_every_entry_is_answered(self, dialect):
         """All framework-committed entries, by name.
@@ -257,7 +257,7 @@ class TestTableCompleteness:
         simply absent, and inventing a vocabulary here would be the extension
         path nobody asked for.
         """
-        assert dialect.suggest_extra_column_types().table == {}
+        assert dialect.suggest_specific_column_types().table == {}
 
     @pytest.mark.parametrize("entry", COMMON_TYPES, ids=_ENTRY_IDS)
     def test_no_entry_answers_a_class_this_backend_defines(self, dialect, entry):

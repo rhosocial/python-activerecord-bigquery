@@ -91,11 +91,6 @@ import enum
 import uuid
 from typing import Any, Dict, Optional
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataTypeSuggestion,
-    ExtraDataTypeSuggestion,
-)
-
 from rhosocial.activerecord.backend.adapters import (
     AwareDatetime,
     BitString,
@@ -170,27 +165,32 @@ BIGQUERY_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
 }
 
 
-class BigQueryDataTypeSuggestionsMixin:
-    """BigQuery's answer to "what declaration does a bare field get here".
+# The two protocol methods moved to the fixed suggestion namespace; this
+# module keeps the table and the aggregate name the dialect imports. Plain
+# inherited mixins only: nothing here declares a method.
+from ..suggestion.data_type_suggestion import (  # noqa: E402 - alias after the table
+    BigQueryDataTypeSuggestionMixin,
+)
+from ..suggestion.specific_data_type_suggestion import (  # noqa: E402
+    BigQuerySpecificDataTypeSuggestionMixin,
+)
+from ..suggestion.substitute_type_suggestion import (  # noqa: E402
+    BigQuerySubstituteTypeSuggestionMixin,
+)
 
-    Plain class, not a ``DataTypeMixin`` subclass: it supplies one table and
-    holds no refusal or dispatch logic of its own. Composed into
-    ``BigQueryDialect`` ahead of the mixins that provide the type-family
-    defaults, because a suggestion placed after the class it overrides never
-    wins the lookup.
+
+class BigQueryDataTypeSuggestionsMixin(
+    BigQueryDataTypeSuggestionMixin,
+    BigQuerySpecificDataTypeSuggestionMixin,
+    BigQuerySubstituteTypeSuggestionMixin,
+):
+    """The three-part storage answer, aggregated under the name the dialect uses.
+
+    ``BigQueryDialect`` imports this class from ``mixins`` for historical
+    reasons; the answers themselves live in ``.suggestion``. The three bases
+    are the framework table, its backend-owned complement and the substitute
+    table, in that order.
     """
-
-    def suggest_data_types(self) -> DataTypeSuggestion:
-        """A fresh copy of :data:`BIGQUERY_DATA_TYPE_SUGGESTIONS`.
-
-        All framework-committed Python types are answered, none is ``None``,
-        and every value is a ``DataType`` this dialect renders.
-        """
-        return DataTypeSuggestion(table=dict(BIGQUERY_DATA_TYPE_SUGGESTIONS))
-
-    def suggest_extra_data_types(self) -> ExtraDataTypeSuggestion:
-        """No backend-owned extra data types."""
-        return ExtraDataTypeSuggestion(table={})
 
 
 __all__ = ["BIGQUERY_DATA_TYPE_SUGGESTIONS", "BigQueryDataTypeSuggestionsMixin"]
