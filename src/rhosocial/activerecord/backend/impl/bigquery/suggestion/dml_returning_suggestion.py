@@ -18,12 +18,9 @@ plain "writable, nothing returned" answer; a view is not assumed writable at
 all.
 
 As a suggestion, this module answers policy only: it renders no SQL and reads
-no database. The class implements the core ``DMLReturningSuggestionSupport``
-protocol; it is composed into ``BigQueryDialect`` after ``SQLDialectBase``
-because a protocol carries its own ``__init__`` and must not shadow the base
-constructor. The concrete method still wins over the protocol's ``...`` body:
-the stub lives in the class this mixin inherits from, and the override here is
-what the dialect resolves.
+no database. The class satisfies the core ``DMLReturningSuggestionSupport``
+protocol structurally; it is composed into ``BigQueryDialect`` after
+``SQLDialectBase`` so no protocol placeholder can shadow the base constructor.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
@@ -36,9 +33,6 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ReturningResult,
     ReturningScope,
     ReturningValueType,
-)
-from rhosocial.activerecord.backend.suggestion.protocols import (
-    DMLReturningSuggestionSupport,
 )
 
 __all__ = ["BigQueryDMLReturningSuggestionMixin"]
@@ -78,7 +72,7 @@ _NO_RETURN = DMLReturningSuggestion(
 )
 
 
-class BigQueryDMLReturningSuggestionMixin(DMLReturningSuggestionSupport):
+class BigQueryDMLReturningSuggestionMixin:
     """BigQuery's insert-return plan: follow-up read by key, or nothing.
 
     No branch consults ``supports_returning_insert()``: BigQuery declares that
