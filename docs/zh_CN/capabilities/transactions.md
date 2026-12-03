@@ -21,6 +21,16 @@ with backend.transaction():
 BigQuery 的 `INSERT` / `UPDATE` / `DELETE` 没有 `RETURNING` 子句，渲染出的 DML 不返回行。要取回
 受影响的行，可以用相同谓词另发一条 `SELECT`，或把操作写成 `MERGE`。这是服务限制，不是可开关的设置。
 
+当主键是单列、整型、数据库生成的列时，后端自行填充它（`MAX(pk) + 1`），并把第一个值通过
+`QueryResult.last_insert_id` 报告。方言的 `suggest_dml_returning` 将其描述为
+`LAST_INSERT_ID`：
+
+- 单行 `save()` → `scope=SINGLE`；
+- `bulk_create` → `scope=FIRST_OF_BATCH` —— 只有第一个 id 可靠，`first + j` 只是尽力假设。
+
+其他键形状回退为 `FOLLOW_UP`（自然键/调用方键，同一事务）或 `NONE`。完整决策流程见核心文档
+[DML 写回](https://github.com/rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/dml_returning.md)。
+
 ## 影响行数
 
 普通 endpoint 上，DML 结果携带作业的影响行数。模拟器模式下（`api_endpoint` 已设置），模拟器不
