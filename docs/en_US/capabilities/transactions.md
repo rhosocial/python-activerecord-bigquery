@@ -26,6 +26,19 @@ returns no rows. To get the affected rows back, either issue a separate `SELECT`
 same predicate or express the operation as a `MERGE`. This is a service limitation, not a
 setting that can be enabled.
 
+When the primary key is a single, integer, database-generated column, the backend fills
+it itself (`MAX(pk) + 1`) and reports the first value through `QueryResult.last_insert_id`.
+The dialect's `suggest_dml_returning` describes that as `LAST_INSERT_ID`:
+
+- single-row `save()` → `scope=SINGLE`;
+- `bulk_create` → `scope=FIRST_OF_BATCH` — only the first id is reliable, and
+  `first + j` is a best-effort assumption.
+
+Any other key shape falls back to `FOLLOW_UP` (natural/caller key, same transaction) or
+`NONE`. See the core
+[DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
+chapter for the full decision flow.
+
 ## Affected-row counts
 
 On a normal endpoint the DML result carries the job's affected-row count. In emulator mode
