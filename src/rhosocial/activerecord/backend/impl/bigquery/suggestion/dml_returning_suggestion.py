@@ -1,16 +1,17 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/suggestion/dml_returning_suggestion.py
 """BigQuery's answer to "how does an INSERT hand the new record back".
 
-BigQuery exposes none of the immediate mechanisms:
+BigQuery exposes no DML ``RETURNING`` clause; an ``INSERT`` answers with the
+affected-row count only. It also has no real ``LAST_INSERT_ID()`` session
+function and no auto-increment column. The backend nevertheless fills a
+single-column, database-generated integer key itself (``MAX(pk) + 1``) and
+reports the first value through ``QueryResult.last_insert_id``; that is
+best-effort and intended for single-writer workloads, but it is the mechanism
+the write path actually has.
 
-* no DML ``RETURNING`` clause -- an ``INSERT`` statement answers with the
-  affected-row count only;
-* no ``LAST_INSERT_ID()`` session function;
-* no auto-increment column whose generated value could be read back.
-
-So a caller that needs the inserted row falls back to a follow-up ``SELECT``
-keyed by a unique value it already knows (a natural key or a caller-supplied
-primary key). BigQuery supports multi-statement transactions
+Every other table falls back to a follow-up ``SELECT`` keyed by a unique value
+the caller already knows (a natural key or a caller-supplied primary key).
+BigQuery supports multi-statement transactions
 (``BEGIN TRANSACTION ... COMMIT TRANSACTION``), and a read issued inside that
 transaction sees the row the same transaction inserted, so the follow-up read
 is marked ``SAME_TRANSACTION``. A table with no unique key to read by gets the
@@ -73,17 +74,39 @@ _NO_RETURN = DMLReturningSuggestion(
 
 
 class BigQueryDMLReturningSuggestionMixin:
-    """BigQuery's insert-return plan: follow-up read by key, or nothing.
+    """BigQuery's insert-return plan: generated integer key, follow-up, or none.
 
     No branch consults ``supports_returning_insert()``: BigQuery declares that
-    probe ``False`` and has no ``last_insert_id``, so the only possible
-    mechanisms are the transactional follow-up read and the explicit "none".
+    probe ``False``. The generated-key branch describes the backend's best-effort
+    ``MAX(pk) + 1`` fill and the ``last_insert_id`` it reports.
     """
 
     def suggest_dml_returning(self, request: DMLReturningRequest) -> DMLReturningSuggestion:
         """Answer how the caller obtains the new row, keyed by the request."""
         if request.object_kind is ObjectKind.VIEW:
             return _NOT_WRITABLE
+
+        primary_key = request.primary_key
+        if (
+            primary_key is not None
+            and len(primary_key.columns) == 1
+            and primary_key.integer
+            and primary_key.database_generated
+        ):
+            return DMLReturningSuggestion(
+                writable=True,
+                mechanism=ReturningMechanism.LAST_INSERT_ID,
+                result=ReturningResult.SCALAR,
+                columns=ReturningColumns.PRIMARY_KEY_ONLY,
+                value_type=ReturningValueType.INTEGER,
+                scope=(
+                    ReturningScope.FIRST_OF_BATCH
+                    if request.bulk
+                    else ReturningScope.SINGLE
+                ),
+                consistency=ReturningConsistency.NONE,
+            )
+
         if request.natural_key or request.caller_key:
             return _FOLLOW_UP
         return _NO_RETURN
