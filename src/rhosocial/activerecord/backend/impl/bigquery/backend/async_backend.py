@@ -15,14 +15,14 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 from rhosocial.activerecord.backend.introspection.backend_mixin import (
     IntrospectorBackendMixin,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    DataAdapterSuggestion,
-    ExtraDataAdapterSuggestion,
-)
 from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
 from ..config import BigQueryConnectionConfig
 from ..dialect import BigQueryDialect
+from ..suggestion import (
+    BigQueryDataAdapterSuggestionMixin,
+    BigQueryExtraDataAdapterSuggestionMixin,
+)
 from ..async_transaction import AsyncBigQueryTransactionManager
 from .backend import (
     _classify_bigquery_error, _default_dataset_reference,
@@ -33,7 +33,11 @@ from .qualified_names import BigQueryQualifiedNameMixin
 
 
 class AsyncBigQueryBackend(
-    IntrospectorBackendMixin, BigQueryQualifiedNameMixin, AsyncStorageBackend
+    IntrospectorBackendMixin,
+    BigQueryQualifiedNameMixin,
+    BigQueryDataAdapterSuggestionMixin,
+    BigQueryExtraDataAdapterSuggestionMixin,
+    AsyncStorageBackend,
 ):
     """BigQuery native async backend.
 
@@ -66,16 +70,6 @@ class AsyncBigQueryBackend(
         # Keep the async backend's adapter registry in step with the sync one.
         from .backend import BigQueryBackend
         BigQueryBackend._register_bigquery_adapters(self)
-
-    def suggest_data_adapters(self) -> DataAdapterSuggestion:
-        """Return the sync backend's frozen adapter suggestion (shared registry)."""
-        from .backend import BigQueryBackend
-        return BigQueryBackend.suggest_data_adapters(self)
-
-    def suggest_extra_data_adapters(self) -> ExtraDataAdapterSuggestion:
-        """Return the sync backend's frozen extra-adapter suggestion."""
-        from .backend import BigQueryBackend
-        return BigQueryBackend.suggest_extra_data_adapters(self)
 
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.

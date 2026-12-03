@@ -21,8 +21,11 @@ from __future__ import annotations
 from typing import Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.suggestion.definitions import (
-    SubstituteTypeSuggestion,
+
+# The substitute-type answer moved to the fixed suggestion namespace; this
+# module keeps the rendering side and inherits the mapping half.
+from ..suggestion.substitute_type_suggestion import (
+    BigQuerySubstituteTypeSuggestionMixin,
 )
 
 # Imported for real, not under TYPE_CHECKING: the spelling gates below pass the
@@ -56,7 +59,7 @@ from rhosocial.activerecord.backend.expression.types import (
 )
 
 
-class BigQueryTypeSupportMixin:
+class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
     """BigQuery data type support and formatting.
 
     Maps generic expression-layer types onto BigQuery Standard SQL column types.
@@ -1293,76 +1296,6 @@ class BigQueryTypeSupportMixin:
         :class:`~...expression.types.array.ArrayType` is the route for it.
         """
         return expr.raw, ()
-
-    # ------------------------------------------------------------------
-    # Core types BigQuery stores some other way
-    # ------------------------------------------------------------------
-
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
-        """Core types BigQuery stores some other way.
-
-        BigQuery's type list is closed, documented and short, so most core
-        concepts map onto one BigQuery type by name and are rendered above.
-        These are the ones it does not have at all, named here so that a caller
-        who declares one learns what this backend stores instead of being told
-        only that the type is unsupported.
-
-        ``binary`` / ``varbinary``
-            BigQuery has exactly one byte-string type, ``BYTES``:
-            variable-length, up to 8 MB. It has no fixed-length byte string at
-            all, and the length it can declare is a *maximum* rather than a
-            width — a ``BYTES(16)`` column holds at most 16 bytes and is
-            neither blank-padded nor required to fill them. So a
-            fixed-width column's padding behaviour does not exist here, which is
-            why the fixed-length concept cannot be rendered at all, and why a
-            declared length is not carried into either suggestion: an upper
-            bound on a variable-length column is a property of the column, not
-            of the type it was declared with. Both resolve to the unbounded
-            byte string BigQuery does have.
-
-        ``enum``
-            BigQuery has no enum type, so a model declaring one would be told
-            the type is unsupported with no route forward. The value is stored
-            as ``STRING`` and constrained outside the type, so that is what the
-            meaning becomes here.
-
-        ``interval``
-            BigQuery has no duration type. ``INTERVAL`` appears in its grammar
-            only as the operand of date arithmetic — ``DATE_ADD(d, INTERVAL n
-            DAY)`` — where ``n`` is an ``INT64`` count of one unit, and the
-            functions that produce or consume a duration read and return that
-            count. The unit belongs to the function rather than to the value,
-            so no column type holds "a span"; what BigQuery stores is the count.
-
-        ``uuid``
-            BigQuery has no UUID type. A UUID is a 36-character canonical string
-            in a ``STRING`` column and nothing at the type level checks the
-            format, so the suggestion names the character type the identifier
-            is held in.
-
-        ``xml``
-            BigQuery has no XML type. An XML document is stored as ``STRING``,
-            with no schema validation and no XPath support beyond functions that
-            parse the text on demand — which is exactly what unbounded text
-            describes, so this is an accurate account of the storage rather than
-            a compromise. BigQuery's ``JSON`` *is* a real type and is rendered
-            above, not suggested; XML stays a separate concept from it because
-            the operations and the standard behind them differ.
-
-        Types rendered above are deliberately absent: they already have a
-        rendering path here, so there is nothing to suggest (suggested and
-        supported keys are disjoint by contract).
-        """
-        return SubstituteTypeSuggestion(
-            mapping={
-                "binary": BlobType,
-                "varbinary": BlobType,
-                "enum": VarCharType,
-                "interval": IntegerType,
-                "uuid": VarCharType,
-                "xml": TextType,
-            }
-        )
 
 
 class BigQueryStructMixin:
