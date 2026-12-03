@@ -12,12 +12,6 @@ providers are the domain modules.
 
 from .advanced_grouping import BigQueryAdvancedGroupingMixin
 from .auto_increment import BigQueryAutoIncrementMixin
-from .change_suggestions import (
-    BigQueryColumnReorderSuggestionMixin,
-    BigQueryPartitionSchemeChangeSuggestionMixin,
-    BigQueryTableConstraintChangeSuggestionMixin,
-    BigQueryTableIndexChangeSuggestionMixin,
-)
 from .column_type import BigQueryColumnTypeMixin
 from .constraint import BigQueryConstraintMixin
 from .cte import BigQueryCTEMixin
@@ -35,12 +29,7 @@ from .ddl_table import BigQueryTableMixin
 from .ddl_view import BigQueryViewMixin
 from .dql import BigQueryDQLMixin
 from .explain import BigQueryExplainMixin
-from .general_suggestions import (
-    BigQueryCreateTableLayoutSuggestionMixin,
-    BigQueryFunctionSuggestionMixin,
-)
 from .generated_column import BigQueryGeneratedColumnMixin
-from .generated_value_suggestion import BigQueryGeneratedValueSuggestionMixin
 from .identity_column import BigQueryIdentityColumnMixin
 from .index import BigQueryIndexMixin
 from .introspection import BigQueryIntrospectionMixin
@@ -51,16 +40,6 @@ from .merge import BigQueryMergeMixin
 from .namespace import BigQueryNamespaceMixin
 from .object_identifier import BigQueryIdentifierMixin
 from .partition import BigQueryPartitionMixin
-from .partition_suggestions import (
-    BigQueryPartitionAddSuggestionMixin,
-    BigQueryPartitionBuildSuggestionMixin,
-    BigQueryPartitionDropSuggestionMixin,
-    BigQueryPartitionMergeSuggestionMixin,
-    BigQueryPartitionRetentionSuggestionMixin,
-    BigQueryPartitionSplitSuggestionMixin,
-    BigQueryPartitionTableAlterSuggestionMixin,
-    BigQueryPartitionTableDropSuggestionMixin,
-)
 from .predicate import BigQueryPredicateMixin
 from .qualify_clause import BigQueryQualifyClauseMixin
 from .schema import BigQuerySchemaMixin
@@ -68,6 +47,25 @@ from .set_operation import BigQuerySetOperationMixin
 from .table_options import BigQueryTableOptionsMixin
 from .transaction import BigQueryTransactionMixin
 from .trim import BigQueryTrimMixin
+# Suggestion implementations live in the fixed suggestion namespace; the
+# classes are re-exported here so ``dialect.py`` keeps one import block.
+from ..suggestion import (
+    BigQueryColumnReorderSuggestionMixin,
+    BigQueryCreateTableLayoutSuggestionMixin,
+    BigQueryFunctionSuggestionMixin,
+    BigQueryGeneratedValueSuggestionMixin,
+    BigQueryPartitionAddSuggestionMixin,
+    BigQueryPartitionBuildSuggestionMixin,
+    BigQueryPartitionDropSuggestionMixin,
+    BigQueryPartitionMergeSuggestionMixin,
+    BigQueryPartitionRetentionSuggestionMixin,
+    BigQueryPartitionSchemeChangeSuggestionMixin,
+    BigQueryPartitionSplitSuggestionMixin,
+    BigQueryPartitionTableAlterSuggestionMixin,
+    BigQueryPartitionTableDropSuggestionMixin,
+    BigQueryTableConstraintChangeSuggestionMixin,
+    BigQueryTableIndexChangeSuggestionMixin,
+)
 from .truncate import BigQueryTruncateMixin
 from .upsert import BigQueryUpsertMixin
 from .window import BigQueryWindowMixin

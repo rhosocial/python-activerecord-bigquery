@@ -154,7 +154,7 @@ class BigQueryDialect(
     # classes, so they intercept no __init__; the two actionable ones reuse
     # existing core statements and this backend's partition nodes, and the two
     # unsupported ones answer explicit False with the reason recorded in
-    # mixins/change_suggestions.py.
+    # suggestion/change_suggestions.py.
     BigQueryColumnReorderSuggestionMixin,
     BigQueryTableConstraintChangeSuggestionMixin,
     BigQueryTableIndexChangeSuggestionMixin,

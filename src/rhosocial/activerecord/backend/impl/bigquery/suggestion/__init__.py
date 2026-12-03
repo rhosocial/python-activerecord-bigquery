@@ -1,16 +1,35 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/suggestion/__init__.py
 """BigQuery backend-suggestion implementations.
 
-One module per protocol answer: the generic table and its backend-owned
-complement are separate modules (``*_suggestion.py`` and
-``extra_*_suggestion.py``), and the aggregate names the composition layer
-imports live in the compatibility modules under ``mixins``.
+Every implementation here sits in the fixed suggestion namespace. One module
+per family; the generic table and its backend-owned complement are separate
+modules, and the aggregate names the composition layer imports live in the
+compatibility modules under ``mixins``.
 """
 
+from .change_suggestions import (
+    BigQueryColumnReorderSuggestionMixin,
+    BigQueryPartitionSchemeChangeSuggestionMixin,
+    BigQueryTableConstraintChangeSuggestionMixin,
+    BigQueryTableIndexChangeSuggestionMixin,
+)
 from .column_type_suggestion import BigQueryColumnTypeSuggestionMixin
+from .create_table_layout_suggestion import BigQueryCreateTableLayoutSuggestionMixin
 from .data_adapter_suggestion import BigQueryDataAdapterSuggestionMixin
 from .data_type_suggestion import BigQueryDataTypeSuggestionMixin
 from .dml_returning_suggestion import BigQueryDMLReturningSuggestionMixin
+from .function_suggestion import BigQueryFunctionSuggestionMixin
+from .generated_value_suggestion import BigQueryGeneratedValueSuggestionMixin
+from .partition_suggestions import (
+    BigQueryPartitionAddSuggestionMixin,
+    BigQueryPartitionBuildSuggestionMixin,
+    BigQueryPartitionDropSuggestionMixin,
+    BigQueryPartitionMergeSuggestionMixin,
+    BigQueryPartitionRetentionSuggestionMixin,
+    BigQueryPartitionSplitSuggestionMixin,
+    BigQueryPartitionTableAlterSuggestionMixin,
+    BigQueryPartitionTableDropSuggestionMixin,
+)
 from .specific_column_type_suggestion import BigQuerySpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import BigQuerySpecificDataAdapterSuggestionMixin
 from .specific_data_type_suggestion import BigQuerySpecificDataTypeSuggestionMixin
@@ -25,4 +44,19 @@ __all__ = [
     "BigQuerySpecificDataAdapterSuggestionMixin",
     "BigQuerySubstituteTypeSuggestionMixin",
     "BigQueryDMLReturningSuggestionMixin",
+    "BigQueryCreateTableLayoutSuggestionMixin",
+    "BigQueryFunctionSuggestionMixin",
+    "BigQueryGeneratedValueSuggestionMixin",
+    "BigQueryColumnReorderSuggestionMixin",
+    "BigQueryTableConstraintChangeSuggestionMixin",
+    "BigQueryTableIndexChangeSuggestionMixin",
+    "BigQueryPartitionSchemeChangeSuggestionMixin",
+    "BigQueryPartitionBuildSuggestionMixin",
+    "BigQueryPartitionAddSuggestionMixin",
+    "BigQueryPartitionDropSuggestionMixin",
+    "BigQueryPartitionRetentionSuggestionMixin",
+    "BigQueryPartitionTableDropSuggestionMixin",
+    "BigQueryPartitionTableAlterSuggestionMixin",
+    "BigQueryPartitionSplitSuggestionMixin",
+    "BigQueryPartitionMergeSuggestionMixin",
 ]
