@@ -21,6 +21,17 @@ with backend.transaction():
 BigQuery 的 `INSERT` / `UPDATE` / `DELETE` 没有 `RETURNING` 子句，渲染出的 DML 不返回行。要取回
 受影响的行，可以用相同谓词另发一条 `SELECT`，或把操作写成 `MERGE`。这是服务限制，不是可开关的设置。
 
+方言的 `suggest_dml_returning` 按操作分别作答：
+
+| 操作 | 回答 |
+|---|---|
+| `INSERT` | 单列、整型、数据库生成的主键 → `LAST_INSERT_ID`；调用方已给主键 → 写后按主键 `FOLLOW_UP`；有自然键 → 写后按自然键 `FOLLOW_UP`；其余 → `NONE` |
+| `UPDATE` | 调用方已给主键 → 写后按主键 `FOLLOW_UP`；否则 → 写后按写入谓词 `FOLLOW_UP` |
+| `DELETE` | 调用方已给主键 → 写前按主键 `FOLLOW_UP`；否则 → 写前按写入谓词 `FOLLOW_UP` |
+
+`INSERT` 和 `UPDATE` 在**写后**读取：行仍然存在，读取会用存储中的值刷新实例。`DELETE` 在**写前**
+读取，因为语句提交之后该行就找不到了；`DELETE` 永远不会得到写后读取。
+
 当主键是单列、整型、数据库生成的列时，后端自行填充它（`MAX(pk) + 1`），并把第一个值通过
 `QueryResult.last_insert_id` 报告。方言的 `suggest_dml_returning` 将其描述为
 `LAST_INSERT_ID`：
@@ -28,7 +39,24 @@ BigQuery 的 `INSERT` / `UPDATE` / `DELETE` 没有 `RETURNING` 子句，渲染�
 - 单行 `save()` → `scope=SINGLE`；
 - `bulk_create` → `scope=FIRST_OF_BATCH` —— 只有第一个 id 可靠，`first + j` 只是尽力假设。
 
-其他键形状回退为 `FOLLOW_UP`（自然键/调用方键，同一事务）或 `NONE`。完整决策流程见核心文档
+### 跟进读取的配方
+
+`FOLLOW_UP` 从不只是口头承诺。`DMLReturningSuggestion.follow_up` 携带一个可执行的
+`FollowUpReadPlan`：
+
+| 字段 | BigQuery 的取值 |
+|---|---|
+| `timing` | `INSERT`/`UPDATE` 为 `AFTER_WRITE`；`DELETE` 为 `BEFORE_WRITE` |
+| `key_source` | 调用方已给主键时为 `PRIMARY_KEY`；`INSERT` 声明了自然键时为 `NATURAL_KEY`；其余为 `WRITE_PREDICATE` |
+| `columns` | `ANY` —— 读取需要整行 |
+| `scope` | `SINGLE`；批量时按行重复同一配方 |
+| `consistency` | `INSERT` 写后为 `SAME_SESSION`；`UPDATE` / `DELETE` 为 `SAME_TRANSACTION` |
+
+`INSERT` 的跟进读取依赖会话能看到自己刚写入的行，因此不需要显式事务。`UPDATE` 的读取必须看到
+写入完成后的行，`DELETE` 的预读必须在行消失之前看到它；两者都与写入共用同一个事务来获得这一保证。
+
+`NONE` 表示表可写但没有可用于回读的键；它不携带配方，而任何非 `FOLLOW_UP` 的回答若携带配方，会在
+构造建议值时被拒绝。完整决策流程见核心文档
 [DML 写回](https://github.com/rhosocial/python-activerecord/blob/main/docs/zh_CN/backend/dml_returning.md)。
 
 ## 影响行数
