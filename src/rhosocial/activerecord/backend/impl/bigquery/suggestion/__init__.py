@@ -8,11 +8,12 @@ imports live in the compatibility modules under ``mixins``.
 """
 
 from .column_type_suggestion import BigQueryColumnTypeSuggestionMixin
-from .specific_column_type_suggestion import BigQuerySpecificColumnTypeSuggestionMixin
-from .data_type_suggestion import BigQueryDataTypeSuggestionMixin
-from .specific_data_type_suggestion import BigQuerySpecificDataTypeSuggestionMixin
 from .data_adapter_suggestion import BigQueryDataAdapterSuggestionMixin
+from .data_type_suggestion import BigQueryDataTypeSuggestionMixin
+from .dml_returning_suggestion import BigQueryDMLReturningSuggestionMixin
+from .specific_column_type_suggestion import BigQuerySpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import BigQuerySpecificDataAdapterSuggestionMixin
+from .specific_data_type_suggestion import BigQuerySpecificDataTypeSuggestionMixin
 from .substitute_type_suggestion import BigQuerySubstituteTypeSuggestionMixin
 
 __all__ = [
@@ -23,4 +24,5 @@ __all__ = [
     "BigQueryDataAdapterSuggestionMixin",
     "BigQuerySpecificDataAdapterSuggestionMixin",
     "BigQuerySubstituteTypeSuggestionMixin",
+    "BigQueryDMLReturningSuggestionMixin",
 ]
