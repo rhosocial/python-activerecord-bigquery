@@ -3,7 +3,7 @@
 
 The three actionable answers reuse existing nodes and are pinned here by exact
 SQL. The other answers are explicit ``False`` states, each with the documented
-reason recorded in ``mixins/change_suggestions.py`` and in this module's
+reason recorded in ``suggestion/change_suggestions.py`` and in this module's
 docstrings; the capability probes those reasons rest on are asserted alongside
 them. Evidence source for all of them:
 
@@ -36,7 +36,7 @@ from rhosocial.activerecord.backend.impl.bigquery.expression import (
     BigQueryCreateTableStatement,
     BigQueryTablePartitionByClause,
 )
-from rhosocial.activerecord.backend.impl.bigquery.mixins import change_suggestions as module
+from rhosocial.activerecord.backend.impl.bigquery.suggestion import change_suggestions as module
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
