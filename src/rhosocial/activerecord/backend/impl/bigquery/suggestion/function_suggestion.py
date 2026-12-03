@@ -44,7 +44,6 @@ class BigQueryFunctionSuggestionMixin:
             "json_extract",   # MySQL/MariaDB spelling; BigQuery uses JSON_QUERY
             "xmltable",      # BigQuery has no XMLTABLE
         }
-        result = {name: name not in not_available for name in core_functions}
-        for name in self._JSON_FUNCTION_NAMES:
-            result[name.lower()] = True
-        return FunctionSuggestion(result)
+        supported = {name for name in core_functions if name not in not_available}
+        supported.update(name.lower() for name in self._JSON_FUNCTION_NAMES)
+        return FunctionSuggestion(frozenset(supported))
