@@ -3,6 +3,7 @@
 
 import pytest
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -112,6 +113,9 @@ def test_insert_with_a_generated_integer_key_answers_through_last_insert_id(dial
     assert suggestion.scope is (ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE)
     assert suggestion.consistency is ReturningConsistency.NONE
     assert suggestion.follow_up is None
+    assert suggestion.batch_keys is (
+        BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE
+    )
 
 
 def test_insert_with_a_caller_key_reads_after_the_write_by_primary_key(dialect):

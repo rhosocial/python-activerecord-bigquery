@@ -44,6 +44,7 @@ from dataclasses import replace
 from typing import Dict, Iterable, Optional, Tuple
 
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    BatchKeyLayout,
     DMLOperation,
     DMLReturningRequest,
     DMLReturningSuggestion,
@@ -213,6 +214,7 @@ def _last_insert_id_plan(request: DMLReturningRequest) -> DMLReturningSuggestion
             value_type=ReturningValueType.INTEGER,
             scope=ReturningScope.FIRST_OF_BATCH if request.bulk else ReturningScope.SINGLE,
             consistency=ReturningConsistency.NONE,
+            batch_keys=BatchKeyLayout.FROM_FIRST if request.bulk else BatchKeyLayout.NONE,
         ),
         property_reports=_reports(
             ("object_kind", "primary_key", "bulk", "operation"),
