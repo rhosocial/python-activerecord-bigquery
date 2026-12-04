@@ -154,8 +154,11 @@ class AsyncBigQueryBackend(
             return False
 
     @property
-    def transaction_manager(self):
-        return AsyncBigQueryTransactionManager(self)
+    def transaction_manager(self) -> AsyncBigQueryTransactionManager:
+        """The backend's one transaction manager (see the sync counterpart)."""
+        if self._transaction_manager is None:
+            self._transaction_manager = AsyncBigQueryTransactionManager(self)
+        return self._transaction_manager
 
     @property
     def dialect(self) -> BigQueryDialect:
