@@ -16,6 +16,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ReturningResult,
     ReturningScope,
     ReturningValueType,
+    SuggestionPropertyReport,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
     DMLReturningSuggestionSupport,
@@ -300,3 +301,114 @@ def test_no_returning_clause_is_ever_suggested(dialect):
         assert suggestion.mechanism not in immediate
         assert isinstance(suggestion.mechanism, ReturningMechanism)
         assert isinstance(suggestion.consistency, ReturningConsistency)
+
+
+_REQUEST_FACTS = (
+    "object_kind",
+    "primary_key",
+    "natural_key",
+    "caller_key",
+    "bulk",
+    "operation",
+)
+
+_COVERAGE_REQUESTS = (
+    (_view_request(), "view"),
+    (_table_request(), "insert-generated-key"),
+    (_table_request(bulk=True), "insert-generated-key-bulk"),
+    (_string_table_request(DMLOperation.INSERT, caller_key=True), "insert-caller-key"),
+    (_string_table_request(DMLOperation.INSERT, natural_key=True), "insert-natural-key"),
+    (_table_request(primary_key=None), "insert-no-key"),
+    (_table_request(operation=DMLOperation.UPDATE), "update-predicate"),
+    (_string_table_request(DMLOperation.UPDATE, caller_key=True), "update-caller-key"),
+    (_table_request(operation=DMLOperation.DELETE), "delete-predicate"),
+    (_string_table_request(DMLOperation.DELETE, caller_key=True), "delete-caller-key"),
+    (_table_request(bulk=True, operation=DMLOperation.DELETE), "delete-bulk"),
+)
+
+
+@pytest.mark.parametrize(
+    "write_request",
+    [case[0] for case in _COVERAGE_REQUESTS],
+    ids=[case[1] for case in _COVERAGE_REQUESTS],
+)
+def test_every_answer_reports_all_six_request_facts(dialect, write_request):
+    """The plan covers the whole request, and never refuses without a reason."""
+    suggestion = dialect.suggest_dml_returning(write_request)
+
+    assert [report.name for report in suggestion.property_reports] == list(_REQUEST_FACTS)
+    assert all(
+        isinstance(report, SuggestionPropertyReport) for report in suggestion.property_reports
+    )
+    for report in suggestion.property_reports:
+        if not report.honoured:
+            assert report.reason, f"{report.name} is refused without a reason"
+        else:
+            assert report.reason == "", f"{report.name} is honoured but carries a reason"
+
+
+def _honoured(suggestion) -> set:
+    return {report.name for report in suggestion.property_reports if report.honoured}
+
+
+def test_the_plan_marks_the_key_it_reads_back_by_as_honoured(dialect):
+    by_natural = dialect.suggest_dml_returning(
+        _string_table_request(DMLOperation.INSERT, natural_key=True)
+    )
+    assert "natural_key" in _honoured(by_natural)
+    assert "primary_key" not in _honoured(by_natural)
+    assert "caller_key" not in _honoured(by_natural)
+
+    by_caller = dialect.suggest_dml_returning(
+        _string_table_request(DMLOperation.INSERT, caller_key=True)
+    )
+    assert "primary_key" in _honoured(by_caller)
+    assert "caller_key" in _honoured(by_caller)
+    assert "natural_key" not in _honoured(by_caller)
+
+
+def test_a_generated_key_answer_honours_the_key_and_the_batch_scope(dialect):
+    single = dialect.suggest_dml_returning(_table_request())
+    batch = dialect.suggest_dml_returning(_table_request(bulk=True))
+    for suggestion in (single, batch):
+        assert suggestion.state == "valued"
+        assert "primary_key" in _honoured(suggestion)
+        assert "bulk" in _honoured(suggestion)
+        assert "natural_key" not in _honoured(suggestion)
+        assert "caller_key" not in _honoured(suggestion)
+
+
+def test_a_view_refusal_states_why_and_names_an_alternative(dialect):
+    suggestion = dialect.suggest_dml_returning(
+        _view_request(natural_key=True, caller_key=True, bulk=True)
+    )
+
+    assert suggestion.state == "absent"
+    assert suggestion.reason
+    assert suggestion.alternatives
+    refused = {report.name for report in suggestion.property_reports if not report.honoured}
+    assert refused == {"primary_key", "natural_key", "caller_key", "bulk"}
+
+
+def test_a_keyless_insert_states_why_and_what_would_make_it_readable(dialect):
+    suggestion = dialect.suggest_dml_returning(_table_request(primary_key=None))
+
+    assert suggestion.state == "absent"
+    assert suggestion.reason
+    assert suggestion.alternatives
+    assert "primary_key" not in _honoured(suggestion)
+    assert {"natural_key", "caller_key", "bulk"} <= set(
+        report.name for report in suggestion.property_reports if not report.honoured
+    )
+
+
+def test_a_follow_up_that_cannot_widen_a_batch_says_so(dialect):
+    suggestion = dialect.suggest_dml_returning(
+        _string_table_request(DMLOperation.INSERT, natural_key=True, bulk=True)
+    )
+
+    assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
+    assert suggestion.state == "valued"
+    assert "bulk" not in _honoured(suggestion)
+    bulk_report = next(report for report in suggestion.property_reports if report.name == "bulk")
+    assert bulk_report.reason

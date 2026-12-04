@@ -72,7 +72,6 @@ from .mixins import (
     BigQueryTableConstraintChangeSuggestionMixin,
     BigQueryTableIndexChangeSuggestionMixin,
     BigQueryPartitionSchemeChangeSuggestionMixin,
-    BigQueryGeneratedValueSuggestionMixin,
     BigQueryPartitionBuildSuggestionMixin,
     BigQueryPartitionAddSuggestionMixin,
     BigQueryPartitionDropSuggestionMixin,
@@ -137,12 +136,6 @@ class BigQueryDialect(
     # (supports_inline_index / supports_table_comment), both of which are
     # available on the fully constructed dialect regardless of ordering.
     BigQueryCreateTableLayoutSuggestionMixin,
-    # Generated value: BigQuery declares identity columns through
-    # BigQueryIdentityColumnMixin, so the answer is an IdentityClause rendered
-    # by that mixin's format_identity_clause. Plain class, so this sits with the
-    # other backend suggestion mixins ahead of SQLDialectBase without
-    # intercepting __init__ (strict_validation stays set).
-    BigQueryGeneratedValueSuggestionMixin,
     # Generated key: the client-supplied default (any) and the documented
     # identity clause for an explicit IDENTITY request. A plain class, so it
     # intercepts no __init__; AUTO_INCREMENT / SERIAL / SEQUENCE are refused
