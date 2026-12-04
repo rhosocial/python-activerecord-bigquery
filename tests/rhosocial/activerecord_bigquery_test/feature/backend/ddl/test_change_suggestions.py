@@ -17,7 +17,6 @@ import inspect
 import re
 
 import pytest
-
 from rhosocial.activerecord.backend.expression import AlterTableStatement, Column
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
@@ -31,15 +30,10 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     TablePrimaryKeyConstraint,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
-from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
-from rhosocial.activerecord.backend.impl.bigquery.expression import (
-    BigQueryCreateTableStatement,
-    BigQueryTablePartitionByClause,
-)
-from rhosocial.activerecord.backend.impl.bigquery.suggestion import change_suggestions as module
 from rhosocial.activerecord.backend.suggestion.definitions import (
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
+    SuggestionPropertyReport,
     TableConstraintChangeSuggestion,
     TableIndexChangeSuggestion,
 )
@@ -51,6 +45,12 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
 )
 from rhosocial.activerecord.migration.schema_change import resolve_point
 
+from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
+from rhosocial.activerecord.backend.impl.bigquery.expression import (
+    BigQueryCreateTableStatement,
+    BigQueryTablePartitionByClause,
+)
+from rhosocial.activerecord.backend.impl.bigquery.suggestion import change_suggestions as module
 
 PROTOCOL_METHODS = (
     (ColumnReorderSuggestionSupport, "suggest_column_reorder"),
@@ -153,9 +153,7 @@ class TestProtocolRegistration:
     @pytest.mark.parametrize("protocol,method", PROTOCOL_METHODS)
     def test_answers_are_declared_in_this_backend(self, dialect, protocol, method):
         declaring = next(cls for cls in type(dialect).__mro__ if method in cls.__dict__)
-        assert declaring.__module__.startswith(
-            "rhosocial.activerecord.backend.impl.bigquery"
-        )
+        assert declaring.__module__.startswith("rhosocial.activerecord.backend.impl.bigquery")
 
     def test_module_records_the_evidence_for_each_answer(self):
         doc = inspect.getdoc(module) or ""
@@ -201,9 +199,7 @@ class TestConstraintChange:
 
     def test_drops_a_named_foreign_key(self, dialect):
         """DROP CONSTRAINT IF EXISTS is the documented mirror of ADD."""
-        point = TableConstraintChangeSuggestion(
-            table_name="t", old_constraints=(_fk(dialect),)
-        )
+        point = TableConstraintChangeSuggestion(table_name="t", old_constraints=(_fk(dialect),))
         answer = dialect.suggest_table_constraint_change(point)
         assert _sql(answer) == ["ALTER TABLE `t` DROP CONSTRAINT IF EXISTS `fk_a`"]
         assert all(op.action is not None for op in answer.operations)
@@ -305,9 +301,7 @@ class TestPartitionSchemeChange:
     conditional on the shape of the point.
     """
 
-    @pytest.mark.parametrize(
-        "factory", _SCHEME_NEW_PARTITIONS, ids=_SCHEME_NEW_PARTITION_IDS
-    )
+    @pytest.mark.parametrize("factory", _SCHEME_NEW_PARTITIONS, ids=_SCHEME_NEW_PARTITION_IDS)
     def test_every_scheme_change_point_is_explicitly_unaddressable(self, dialect, factory):
         """Each answer is ``False`` / ``unaddressable``, even a full rebuild."""
         point = PartitionSchemeChangeSuggestion(
@@ -321,14 +315,10 @@ class TestPartitionSchemeChange:
         assert answer.state == "unaddressable"
         assert resolve_point(point, dialect).state == "unsupported"
 
-    @pytest.mark.parametrize(
-        "factory", _SCHEME_NEW_PARTITIONS, ids=_SCHEME_NEW_PARTITION_IDS
-    )
+    @pytest.mark.parametrize("factory", _SCHEME_NEW_PARTITIONS, ids=_SCHEME_NEW_PARTITION_IDS)
     def test_no_answer_contains_a_destructive_drop(self, dialect, factory):
         """No returned expression chain drops a TABLE or SCHEMA, by name or SQL."""
-        point = PartitionSchemeChangeSuggestion(
-            table_name="events", new_partition=factory(dialect)
-        )
+        point = PartitionSchemeChangeSuggestion(table_name="events", new_partition=factory(dialect))
         answer = dialect.suggest_partition_scheme_change(point)
         assert answer.operations is False
         assert _operation_chain(answer) == ()
@@ -362,3 +352,149 @@ class TestPartitionSchemeChange:
             "explicitly authorized migration plan",
         ):
             assert phrase in doc, f"the refusal must be documented: {phrase!r}"
+
+
+def _report_names(answer):
+    return [report.name for report in answer.property_reports]
+
+
+def _assert_explained_refusal(answer, names):
+    """A refused answer keeps its context and explains every carried property."""
+    assert answer.operations is False
+    assert answer.reason
+    assert answer.alternatives
+    assert _report_names(answer) == list(names)
+    assert all(isinstance(report, SuggestionPropertyReport) for report in answer.property_reports)
+    assert all(report.honoured is False for report in answer.property_reports)
+    assert all(report.reason for report in answer.property_reports)
+
+
+class TestRefusalReports:
+    """Every ``False`` answer reports the properties its point carries.
+
+    The core consumer copies ``alternatives``, ``reason`` and
+    ``property_reports`` off the answer, so the refusal has to carry them on the
+    suggestion itself; the ``resolve_point`` assertions below read them the way
+    an operator-facing caller does.
+    """
+
+    def test_column_reorder_refusal_keeps_the_point_and_reports(self, dialect):
+        point = ColumnReorderSuggestion(
+            table_name="t",
+            old_order=("a", "b"),
+            new_order=("b", "a"),
+            reordered_columns=("a", "b"),
+        )
+        answer = dialect.suggest_column_reorder(point)
+
+        _assert_explained_refusal(answer, ("table_name", "old_fields", "new_fields"))
+        assert answer.table_name == "t"
+        assert answer.old_order == point.old_order
+        assert answer.new_order == point.new_order
+        assert answer.reordered_columns == point.reordered_columns
+
+        entry = resolve_point(point, dialect)
+        assert entry.state == "unsupported"
+        assert entry.reason == answer.reason
+        assert entry.alternatives == answer.alternatives
+        assert entry.property_reports == answer.property_reports
+
+    _CONSTRAINT_REFUSALS = (
+        (
+            "frozen",
+            lambda d: TableConstraintChangeSuggestion(
+                table_name="t", new_constraints=(("params", (("name", "fk_a"),)),)
+            ),
+        ),
+        (
+            "primary-key",
+            lambda d: TableConstraintChangeSuggestion(
+                table_name="t",
+                new_constraints=(TableConstraint(d, branch=TablePrimaryKeyConstraint(d, ["a"])),),
+            ),
+        ),
+        (
+            "unnamed",
+            lambda d: TableConstraintChangeSuggestion(
+                table_name="t", new_constraints=(_fk(d, name=""),)
+            ),
+        ),
+        (
+            "enforced",
+            lambda d: TableConstraintChangeSuggestion(
+                table_name="t", new_constraints=(_fk(d, not_enforced=False),)
+            ),
+        ),
+        (
+            "missing-table",
+            lambda d: TableConstraintChangeSuggestion(table_name="", new_constraints=(_fk(d),)),
+        ),
+    )
+
+    @pytest.mark.parametrize(
+        "factory",
+        [case[1] for case in _CONSTRAINT_REFUSALS],
+        ids=[case[0] for case in _CONSTRAINT_REFUSALS],
+    )
+    def test_constraint_refusals_report_the_three_declarations(self, dialect, factory):
+        point = factory(dialect)
+        answer = dialect.suggest_table_constraint_change(point)
+
+        _assert_explained_refusal(
+            answer,
+            (
+                "table_name",
+                "old_constraint_declarations",
+                "new_constraint_declarations",
+            ),
+        )
+        assert answer.table_name == point.table_name
+        assert answer.old_constraint_declarations == point.old_constraint_declarations
+        assert answer.new_constraint_declarations == point.new_constraint_declarations
+
+        entry = resolve_point(point, dialect)
+        assert entry.state == "unsupported"
+        assert entry.reason == answer.reason
+        assert entry.property_reports == answer.property_reports
+
+    def test_index_refusal_reports_the_three_declarations(self, dialect):
+        point = TableIndexChangeSuggestion(
+            table_name="t", new_indexes=(("params", (("name", "i"),)),)
+        )
+        answer = dialect.suggest_table_index_change(point)
+
+        _assert_explained_refusal(
+            answer,
+            ("table_name", "old_index_declarations", "new_index_declarations"),
+        )
+        assert answer.table_name == "t"
+        assert resolve_point(point, dialect).state == "unsupported"
+
+    @pytest.mark.parametrize("factory", _SCHEME_NEW_PARTITIONS, ids=_SCHEME_NEW_PARTITION_IDS)
+    def test_scheme_refusals_report_the_three_declarations(self, dialect, factory):
+        old = BigQueryTablePartitionByClause(dialect, "DATE(ts)")
+        new = factory(dialect)
+        point = PartitionSchemeChangeSuggestion(
+            table_name="events", old_partition=old, new_partition=new
+        )
+        answer = dialect.suggest_partition_scheme_change(point)
+
+        _assert_explained_refusal(
+            answer,
+            (
+                "table_name",
+                "old_partition_declaration",
+                "new_partition_declaration",
+            ),
+        )
+        assert answer.table_name == "events"
+        assert answer.old_partition is old
+        assert answer.new_partition is new
+        assert resolve_point(point, dialect).state == "unsupported"
+
+    def test_no_refusal_reports_an_unrequested_property(self, dialect):
+        """A property the point's contract does not carry is never reported."""
+        reorder = dialect.suggest_column_reorder(ColumnReorderSuggestion(table_name="t"))
+        index = dialect.suggest_table_index_change(TableIndexChangeSuggestion(table_name="t"))
+        assert "new_partition_declaration" not in _report_names(reorder)
+        assert "old_fields" not in _report_names(index)
