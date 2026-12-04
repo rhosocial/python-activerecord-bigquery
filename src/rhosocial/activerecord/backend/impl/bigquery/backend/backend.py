@@ -730,8 +730,15 @@ class BigQueryBackend(
             raise DatabaseError(str(e)) from e
 
     @property
-    def transaction_manager(self):
-        return BigQueryTransactionManager(self)
+    def transaction_manager(self) -> BigQueryTransactionManager:
+        """The backend's one transaction manager.
+
+        It is created once: ``in_transaction`` reads its active flag, so a
+        fresh manager per access would always answer "not in a transaction".
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = BigQueryTransactionManager(self)
+        return self._transaction_manager
 
     @property
     def dialect(self) -> BigQueryDialect:

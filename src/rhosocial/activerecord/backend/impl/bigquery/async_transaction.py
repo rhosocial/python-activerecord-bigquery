@@ -1,4 +1,5 @@
 """BigQuery async transaction management."""
+
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -9,11 +10,24 @@ class AsyncBigQueryTransactionManager:
     def __init__(self, backend):
         self.connection = backend
         self._savepoint_counter = 0
+        self._active = False
+
+    @property
+    def is_active(self) -> bool:
+        """Whether this session is inside a transaction opened here."""
+        return self._active
 
     @asynccontextmanager
     async def transaction(self, isolation_level: Optional[str] = None):
+        # BigQuery allows one transaction per session. A nested request joins
+        # the outer transaction instead of issuing a second BEGIN, and leaving
+        # the nested block must not clear the outer transaction's state.
+        if self._active:
+            yield self
+            return
         try:
             await self.connection.execute("BEGIN TRANSACTION")
+            self._active = True
             yield self
             await self.connection.execute("COMMIT TRANSACTION")
         except Exception:
@@ -26,6 +40,8 @@ class AsyncBigQueryTransactionManager:
                     "Failed to roll back BigQuery transaction", exc_info=True
                 )
             raise
+        finally:
+            self._active = False
 
     @asynccontextmanager
     async def savepoint(self, name: Optional[str] = None):
