@@ -8,6 +8,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
@@ -113,9 +114,7 @@ def test_insert_with_a_generated_integer_key_answers_through_last_insert_id(dial
     assert suggestion.scope is (ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE)
     assert suggestion.consistency is ReturningConsistency.NONE
     assert suggestion.follow_up is None
-    assert suggestion.batch_keys is (
-        BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE
-    )
+    assert suggestion.batch_keys is (BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE)
 
 
 def test_insert_with_a_caller_key_reads_after_the_write_by_primary_key(dialect):
@@ -128,13 +127,14 @@ def test_insert_with_a_caller_key_reads_after_the_write_by_primary_key(dialect):
     assert suggestion.columns is ReturningColumns.ANY
     assert suggestion.value_type is ReturningValueType.ANY
     assert suggestion.scope is ReturningScope.SINGLE
-    assert suggestion.consistency is ReturningConsistency.SAME_SESSION
+    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
     assert suggestion.follow_up.columns is ReturningColumns.ANY
     assert suggestion.follow_up.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.consistency is suggestion.consistency
+    assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 def test_insert_with_a_natural_key_reads_after_the_write_by_natural_key(dialect):
@@ -142,11 +142,12 @@ def test_insert_with_a_natural_key_reads_after_the_write_by_natural_key(dialect)
         _string_table_request(DMLOperation.INSERT, natural_key=True)
     )
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
-    assert suggestion.consistency is ReturningConsistency.SAME_SESSION
+    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.NATURAL_KEY
     assert suggestion.follow_up.scope is ReturningScope.SINGLE
+    assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 def test_insert_prefers_the_caller_key_over_a_natural_key(dialect):
@@ -156,6 +157,8 @@ def test_insert_prefers_the_caller_key_over_a_natural_key(dialect):
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
+    assert suggestion.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 def test_insert_without_a_key_returns_nothing(dialect):
@@ -180,6 +183,7 @@ def test_update_with_a_caller_key_reads_after_the_write_by_primary_key(dialect):
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
     assert suggestion.follow_up.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.consistency is suggestion.consistency
+    assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 def test_update_without_a_caller_key_reads_after_the_write_by_predicate(dialect):
@@ -189,6 +193,7 @@ def test_update_without_a_caller_key_reads_after_the_write_by_predicate(dialect)
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.WRITE_PREDICATE
+    assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 def test_update_does_not_use_the_insert_identity_mechanism(dialect):
@@ -211,6 +216,7 @@ def test_delete_with_a_caller_key_reads_before_the_write_by_primary_key(dialect)
     assert suggestion.follow_up.timing is FollowUpTiming.BEFORE_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
     assert suggestion.follow_up.consistency is suggestion.consistency
+    assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 @pytest.mark.parametrize(
@@ -231,6 +237,7 @@ def test_delete_never_reads_after_the_write(dialect, write_request):
     assert suggestion.follow_up.timing is FollowUpTiming.BEFORE_WRITE
     assert suggestion.follow_up.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 def test_delete_without_a_caller_key_reads_before_the_write_by_predicate(dialect):
@@ -279,6 +286,8 @@ def test_follow_up_presence_matches_the_mechanism(
     if suggestion.mechanism is ReturningMechanism.FOLLOW_UP:
         assert suggestion.follow_up is not None
         assert suggestion.follow_up.consistency is suggestion.consistency
+        assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert suggestion.follow_up.lock is FollowUpLock.NONE
         assert suggestion.follow_up.scope is ReturningScope.SINGLE
     else:
         assert suggestion.follow_up is None
