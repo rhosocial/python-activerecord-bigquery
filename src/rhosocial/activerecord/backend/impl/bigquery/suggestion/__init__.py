@@ -7,6 +7,7 @@ modules, and the aggregate names the composition layer imports live in the
 compatibility modules under ``mixins``.
 """
 
+from .batch_limits_suggestion import BigQueryBatchLimitsSuggestionMixin
 from .change_suggestions import (
     BigQueryColumnReorderSuggestionMixin,
     BigQueryPartitionSchemeChangeSuggestionMixin,
@@ -36,6 +37,7 @@ from .specific_data_type_suggestion import BigQuerySpecificDataTypeSuggestionMix
 from .substitute_type_suggestion import BigQuerySubstituteTypeSuggestionMixin
 
 __all__ = [
+    "BigQueryBatchLimitsSuggestionMixin",
     "BigQueryColumnTypeSuggestionMixin",
     "BigQuerySpecificColumnTypeSuggestionMixin",
     "BigQueryDataTypeSuggestionMixin",

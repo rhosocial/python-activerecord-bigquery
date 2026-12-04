@@ -50,6 +50,7 @@ from .trim import BigQueryTrimMixin
 # Suggestion implementations live in the fixed suggestion namespace; the
 # classes are re-exported here so ``dialect.py`` keeps one import block.
 from ..suggestion import (
+    BigQueryBatchLimitsSuggestionMixin,
     BigQueryColumnReorderSuggestionMixin,
     BigQueryCreateTableLayoutSuggestionMixin,
     BigQueryFunctionSuggestionMixin,
@@ -71,6 +72,7 @@ from .window import BigQueryWindowMixin
 
 __all__ = [
     "BigQueryTypeSupportMixin",
+    "BigQueryBatchLimitsSuggestionMixin",
     "BigQueryNamespaceMixin",
     "BigQueryPartitionMixin",
     "BigQueryDQLMixin",
