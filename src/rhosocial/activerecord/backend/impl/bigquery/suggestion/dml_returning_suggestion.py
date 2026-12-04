@@ -20,12 +20,14 @@ operation-aware:
 An ``INSERT`` follow-up read is by a unique value the caller already knows (a
 natural key or a caller-supplied primary key); an ``UPDATE`` or ``DELETE`` one
 is by the primary key, or by the write predicate when the caller supplied none.
-BigQuery sessions make a session's own writes visible to its later reads, so an
-insert follow-up needs no explicit transaction; an update or delete follow-up
-shares the write's transaction, which is what makes the refreshed row and the
-pre-delete row the ones the write actually touched. A table with no identifying
-key gets the plain "writable, nothing returned" answer; a view is not assumed
-writable at all.
+Every follow-up read shares the write's transaction. BigQuery runs a
+multi-statement transaction under snapshot isolation and aborts it when a
+concurrent update touches the same table, so the read observes exactly the
+version the write produced: an insert/update read refreshes from the written
+row, and a delete pre-read sees the row the delete is about to remove. The
+snapshot already holds the row still, so the plan takes no row lock. A table
+with no identifying key gets the plain "writable, nothing returned" answer; a
+view is not assumed writable at all.
 
 Every answer reports, for each of the six request facts, whether the plan
 honours it, and a refusal additionally names the mechanisms this dialect does
@@ -49,6 +51,7 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
+    FollowUpLock,
     FollowUpTiming,
     ObjectKind,
     PrimaryKeyShape,
@@ -243,6 +246,7 @@ def _follow_up_plan(
     *,
     timing: FollowUpTiming,
     consistency: ReturningConsistency,
+    lock: FollowUpLock,
 ) -> DMLReturningSuggestion:
     """A single-row read-back whose recipe matches its declared consistency."""
     if key_source is FollowUpKeySource.PRIMARY_KEY:
@@ -294,7 +298,7 @@ def _follow_up_plan(
             value_type=ReturningValueType.ANY,
             scope=ReturningScope.SINGLE,
             consistency=consistency,
-            follow_up=follow_up_read(key_source, timing=timing, consistency=consistency),
+            follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
         ),
         property_reports=_reports(honoured, reasons),
     )
@@ -321,14 +325,16 @@ class BigQueryDMLReturningSuggestionMixin:
                     request,
                     FollowUpKeySource.PRIMARY_KEY,
                     timing=FollowUpTiming.AFTER_WRITE,
-                    consistency=ReturningConsistency.SAME_SESSION,
+                    consistency=ReturningConsistency.SAME_TRANSACTION,
+                    lock=FollowUpLock.NONE,
                 )
             if request.natural_key:
                 return _follow_up_plan(
                     request,
                     FollowUpKeySource.NATURAL_KEY,
                     timing=FollowUpTiming.AFTER_WRITE,
-                    consistency=ReturningConsistency.SAME_SESSION,
+                    consistency=ReturningConsistency.SAME_TRANSACTION,
+                    lock=FollowUpLock.NONE,
                 )
             return _no_return(request)
 
@@ -343,6 +349,7 @@ class BigQueryDMLReturningSuggestionMixin:
                 key_source,
                 timing=FollowUpTiming.AFTER_WRITE,
                 consistency=ReturningConsistency.SAME_TRANSACTION,
+                lock=FollowUpLock.NONE,
             )
 
         # DELETE: a later read cannot find the row, so the read must run first.
@@ -356,4 +363,5 @@ class BigQueryDMLReturningSuggestionMixin:
             key_source,
             timing=FollowUpTiming.BEFORE_WRITE,
             consistency=ReturningConsistency.SAME_TRANSACTION,
+            lock=FollowUpLock.NONE,
         )
