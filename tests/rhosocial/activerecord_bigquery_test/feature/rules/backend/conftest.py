@@ -13,6 +13,9 @@ from rhosocial.activerecord.testsuite.feature.rules.contracts.subject import (
     ExpressionSubject,
     Root,
 )
+from rhosocial.activerecord.testsuite.feature.rules.contracts.suggestion import (
+    SuggestionSubject,
+)
 
 IMPL = "rhosocial.activerecord.backend.impl.bigquery"
 PREFIX = "BigQuery"
@@ -36,3 +39,27 @@ def subject() -> ExpressionSubject:
 def registry():
     """bigquery's frozen published expression table, as a value."""
     return BIGQUERY_EXPRESSION_REGISTRY
+
+
+SUGGESTION_BASELINE = {
+    "SUG-01": frozenset(
+        {
+            "create_table_layout_suggestion.py::state=actions",
+        }
+    ),
+}
+
+
+@pytest.fixture
+def suggestion_subject() -> SuggestionSubject:
+    """This backend's suggestion tree, described by its own package."""
+    suggestion = importlib.import_module(f"{IMPL}.suggestion")
+    backend = impl_root_of(suggestion)
+    label = IMPL.rsplit(".", 1)[-1]
+    return SuggestionSubject(label=label, roots=(Root(label, backend, IMPL),))
+
+
+@pytest.fixture
+def suggestion_baseline():
+    """This backend's pinned suggestion-shape violations."""
+    return SUGGESTION_BASELINE
