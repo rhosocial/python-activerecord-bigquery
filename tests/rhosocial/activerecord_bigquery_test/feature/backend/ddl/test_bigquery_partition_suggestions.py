@@ -7,13 +7,14 @@ DDL, so only ``build`` (the table-level PARTITION BY/CLUSTER BY clause) and
 explicit ``False`` state instead of silence, each with a reason and the
 alternative mechanisms BigQuery does offer.
 
-Every answer also reports, per requested plan property, whether it was
-honoured. The requested sets below are the properties each intent's plan
+Every answer also reports, per property the request asked about, whether it was
+honoured. The requested sets below are the properties each intent's request
 carries; a property that was not requested is never reported as a refusal.
 """
 
 import pytest
 from rhosocial.activerecord.backend.expression.statements import DropTableStatement
+from rhosocial.activerecord.backend.suggestion import PartitionRequest
 from rhosocial.activerecord.backend.suggestion.definitions import (
     PartitionPropertyReport,
 )
@@ -39,7 +40,10 @@ def dialect():
     return BigQueryDialect()
 
 
-#: intent, method, protocol, the plan properties that intent requests.
+#: The build request asks for exactly the properties the clause can honour.
+BUILD_REQUESTED = ("strategy", "keys", "definitions")
+
+#: intent, method, protocol, the request properties that intent asks about.
 UNSUPPORTED = [
     ("add", "suggest_partition_add", PartitionAddSuggestionSupport, ("table", "definitions")),
     ("drop", "suggest_partition_drop", PartitionDropSuggestionSupport, ("table", "names")),
@@ -65,6 +69,10 @@ UNSUPPORTED = [
 ]
 
 
+def _unsupported_request(intent, requested):
+    return getattr(PartitionRequest, f"for_{intent}")(None, requested=requested)
+
+
 def _reports(suggestion):
     return suggestion.property_reports
 
@@ -88,16 +96,21 @@ def test_every_protocol_is_satisfied(dialect):
 
 
 def test_build_suggests_the_proprietary_partition_clause(dialect):
-    suggestion = dialect.suggest_partition_build(
-        None, {"partition_expression": "DATE(ts)", "cluster_by": ["a", "b"]}
+    request = PartitionRequest.for_build(
+        None,
+        keys=["a", "b"],
+        definitions=["DATE(ts)"],
+        requested=BUILD_REQUESTED,
     )
+    suggestion = dialect.suggest_partition_build(request)
     assert len(suggestion.operations) == 1
     assert isinstance(suggestion.operations[0], BigQueryTablePartitionByClause)
     assert suggestion.operations[0].to_sql()[0] == " PARTITION BY DATE(ts) CLUSTER BY a, b"
 
 
 def test_build_without_plan_data_is_declined(dialect):
-    suggestion = dialect.suggest_partition_build(None, {})
+    request = PartitionRequest.for_build(None, requested=BUILD_REQUESTED)
+    suggestion = dialect.suggest_partition_build(request)
     assert suggestion.operations is False
     assert suggestion.reason
     assert all(report.honoured is False for report in _reports(suggestion))
@@ -105,9 +118,13 @@ def test_build_without_plan_data_is_declined(dialect):
 
 
 def test_build_reports_every_requested_property(dialect):
-    suggestion = dialect.suggest_partition_build(
-        None, {"partition_expression": "DATE(ts)", "cluster_by": ["a", "b"]}
+    request = PartitionRequest.for_build(
+        None,
+        keys=["a", "b"],
+        definitions=["DATE(ts)"],
+        requested=BUILD_REQUESTED,
     )
+    suggestion = dialect.suggest_partition_build(request)
     assert _names(suggestion) == ["strategy", "keys", "definitions"]
     assert all(isinstance(report, PartitionPropertyReport) for report in _reports(suggestion))
     assert all(report.honoured for report in _reports(suggestion))
@@ -115,7 +132,8 @@ def test_build_reports_every_requested_property(dialect):
 
 
 def test_build_with_clustering_only_honours_the_keys(dialect):
-    suggestion = dialect.suggest_partition_build(None, {"cluster_by": ["a"]})
+    request = PartitionRequest.for_build(None, keys=["a"], requested=BUILD_REQUESTED)
+    suggestion = dialect.suggest_partition_build(request)
     assert len(suggestion.operations) == 1
     honoured = {report.name for report in _reports(suggestion) if report.honoured}
     assert honoured == {"keys"}
@@ -125,7 +143,8 @@ def test_build_with_clustering_only_honours_the_keys(dialect):
 
 
 def test_build_with_a_partition_expression_only_refuses_the_keys(dialect):
-    suggestion = dialect.suggest_partition_build(None, {"partition_expression": "DATE(ts)"})
+    request = PartitionRequest.for_build(None, definitions=["DATE(ts)"], requested=BUILD_REQUESTED)
+    suggestion = dialect.suggest_partition_build(request)
     honoured = {report.name for report in _reports(suggestion) if report.honoured}
     assert honoured == {"strategy", "definitions"}
     refused = [report for report in _reports(suggestion) if not report.honoured]
@@ -134,7 +153,8 @@ def test_build_with_a_partition_expression_only_refuses_the_keys(dialect):
 
 
 def test_table_drop_suggests_drop_table(dialect):
-    suggestion = dialect.suggest_partition_table_drop(None, {"table": "events"})
+    request = PartitionRequest.for_table_drop(None, table="events")
+    suggestion = dialect.suggest_partition_table_drop(request)
     assert len(suggestion.operations) == 1
     assert isinstance(suggestion.operations[0], DropTableStatement)
     assert suggestion.operations[0].to_sql()[0] == "DROP TABLE `events`"
@@ -144,7 +164,8 @@ def test_table_drop_suggests_drop_table(dialect):
 
 
 def test_table_drop_without_a_table_is_declined(dialect):
-    suggestion = dialect.suggest_partition_table_drop(None, {})
+    request = PartitionRequest.for_table_drop(None)
+    suggestion = dialect.suggest_partition_table_drop(request)
     assert suggestion.operations is False
     assert suggestion.reason
     assert _names(suggestion) == ["table"]
@@ -157,7 +178,7 @@ def test_table_drop_without_a_table_is_declined(dialect):
     "intent,method,protocol,requested", UNSUPPORTED, ids=[u[0] for u in UNSUPPORTED]
 )
 def test_unsupported_intents_are_explicit(dialect, intent, method, protocol, requested):
-    suggestion = getattr(dialect, method)(None, None)
+    suggestion = getattr(dialect, method)(_unsupported_request(intent, requested))
     assert isinstance(dialect, protocol)
     assert suggestion.operations is False
     assert suggestion.reason
@@ -172,14 +193,15 @@ def test_unsupported_intents_are_explicit(dialect, intent, method, protocol, req
     "intent,method,protocol,requested", UNSUPPORTED, ids=[u[0] for u in UNSUPPORTED]
 )
 def test_no_intent_is_silently_no_action(dialect, intent, method, protocol, requested):
-    assert getattr(dialect, method)(None, None).operations is not None
+    request = _unsupported_request(intent, requested)
+    assert getattr(dialect, method)(request).operations is not None
 
 
 @pytest.mark.parametrize(
     "intent,method,protocol,requested", UNSUPPORTED, ids=[u[0] for u in UNSUPPORTED]
 )
 def test_no_unrequested_property_is_reported(dialect, intent, method, protocol, requested):
-    suggestion = getattr(dialect, method)(None, None)
+    suggestion = getattr(dialect, method)(_unsupported_request(intent, requested))
     reported = [report.name for report in _reports(suggestion)]
     assert len(reported) == len(set(reported))
     assert set(reported) == set(requested)
