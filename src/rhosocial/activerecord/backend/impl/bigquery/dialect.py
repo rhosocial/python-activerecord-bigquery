@@ -117,6 +117,7 @@ from .mixins import (
     BigQueryLiteralValueMixin,
 )
 from .suggestion import (
+    BigQueryBatchLimitsSuggestionMixin,
     BigQueryDMLReturningSuggestionMixin,
     BigQueryGeneratedKeySuggestionMixin,
 )
@@ -188,6 +189,10 @@ class BigQueryDialect(
     BigQueryWindowMixin,
     # Suggestion hooks; a plain class, so it intercepts no __init__.
     BigQueryFunctionSuggestionMixin,
+    # Batch dimensions: GoogleSQL's documented 10,000-parameter ceiling is a
+    # hard count, so a multi-row INSERT is capped by the parameters one row
+    # contributes. Before SQLDialectBase; overrides no core-declared member.
+    BigQueryBatchLimitsSuggestionMixin,
     # Suggested data types: the DDL half of the type answer, ahead of
     # BigQueryTypeSupportMixin (whose core DataTypeMixin otherwise withholds
     # the table) so BigQuery's answers win the lookup.
