@@ -11,7 +11,6 @@ dropped by core's generic renderer.
 from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.transaction import IsolationLevel
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
@@ -31,16 +30,31 @@ class BigQueryTransactionMixin:
     #: the lock-wait pair has its own probe, which the formatters read.
     __capability_gate__ = False
 
-    def supported_isolation_levels(self) -> Tuple[IsolationLevel, ...]:
-        """The isolation levels this dialect can offer: ``SNAPSHOT`` only.
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """False: no statement could request a read-uncommitted transaction."""
+        return False
 
-        ``SNAPSHOT`` is listed not because it can be requested but because it
-        is what every multi-statement transaction already gets: the engine
-        reads from a consistent snapshot, and ``BEGIN TRANSACTION`` has no
-        isolation-level clause through which another level could be asked for.
-        ``SERIALIZABLE``, ``REPEATABLE_READ``, ``READ_COMMITTED`` and
-        ``READ_UNCOMMITTED`` are absent because BigQuery offers no statement
-        that could lower the guarantee.
+    def supports_isolation_level_read_committed(self) -> bool:
+        """False: no statement could request a read-committed transaction."""
+        return False
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """False: no statement could request a repeatable-read transaction."""
+        return False
+
+    def supports_isolation_level_serializable(self) -> bool:
+        """False: no statement could request a serializable transaction."""
+        return False
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        """True: every multi-statement transaction already gets a snapshot.
+
+        Snapshot isolation is not requested, it is what the engine always
+        gives: ``BEGIN TRANSACTION`` has no isolation-level clause and there
+        is no ``SET TRANSACTION``. The switch states the fixed behaviour, and
+        the generic suggestion therefore projects ``(SNAPSHOT,)``. The other
+        four levels answer ``False`` because no statement could ask for a
+        weaker guarantee.
 
         Reference (fetched 2026-12-05): the multi-statement transactions
         document says transactions ensure data integrity "through snapshot
@@ -48,7 +62,7 @@ class BigQueryTransactionMixin:
         neither ``SET TRANSACTION`` nor any isolation-level clause.
         https://cloud.google.com/bigquery/docs/transactions
         """
-        return (IsolationLevel.SNAPSHOT,)
+        return True
 
     def supports_transaction_wait(self) -> bool:
         """Whether the transaction lock-wait clause (``WAIT`` / ``NO WAIT``) exists.

@@ -66,23 +66,19 @@ def async_manager():
 
 
 class TestDialectAnswer:
-    """``SNAPSHOT`` is the engine's fixed behaviour; nothing else is requestable."""
+    """Five switches state the fixed level; the suggestion lists ``SNAPSHOT``."""
 
-    @pytest.mark.parametrize("level", list(IsolationLevel))
-    def test_only_snapshot_is_declared(self, dialect, level):
-        levels = dialect.supported_isolation_levels()
-        assert (level in levels) is (level is IsolationLevel.SNAPSHOT)
+    def test_standard_levels_are_declared_false(self, dialect):
+        assert dialect.supports_isolation_level_read_uncommitted() is False
+        assert dialect.supports_isolation_level_read_committed() is False
+        assert dialect.supports_isolation_level_repeatable_read() is False
+        assert dialect.supports_isolation_level_serializable() is False
 
-    def test_the_declared_set_is_snapshot_alone(self, dialect):
-        levels = dialect.supported_isolation_levels()
-        assert levels == (IsolationLevel.SNAPSHOT,)
-        for level in (
-            IsolationLevel.SERIALIZABLE,
-            IsolationLevel.REPEATABLE_READ,
-            IsolationLevel.READ_COMMITTED,
-            IsolationLevel.READ_UNCOMMITTED,
-        ):
-            assert level not in levels
+    def test_snapshot_is_declared_true(self, dialect):
+        assert dialect.supports_isolation_level_snapshot() is True
+
+    def test_suggestion_lists_snapshot_only(self, dialect):
+        assert dialect.suggest_isolation_levels().levels == (IsolationLevel.SNAPSHOT,)
 
     def test_begin_carries_no_isolation_clause(self, dialect):
         assert dialect.supports_isolation_level_in_begin() is False
