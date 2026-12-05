@@ -25,7 +25,7 @@ BigQuery 的 `INSERT` / `UPDATE` / `DELETE` 没有 `RETURNING` 子句，渲染�
 
 | 操作 | 回答 |
 |---|---|
-| `INSERT` | 单列、整型、数据库生成的主键 → `LAST_INSERT_ID`；调用方已给主键 → 写后按主键 `FOLLOW_UP`；有自然键 → 写后按自然键 `FOLLOW_UP`；其余 → `NONE` |
+| `INSERT` | 单列、整型、数据库生成的主键 → `IMMEDIATE`（标量身份）；调用方已给主键 → 写后按主键 `FOLLOW_UP`；有自然键 → 写后按自然键 `FOLLOW_UP`；其余 → `NONE` |
 | `UPDATE` | 调用方已给主键 → 写后按主键 `FOLLOW_UP`；否则 → 写后按写入谓词 `FOLLOW_UP` |
 | `DELETE` | 调用方已给主键 → 写前按主键 `FOLLOW_UP`；否则 → 写前按写入谓词 `FOLLOW_UP` |
 
@@ -33,11 +33,12 @@ BigQuery 的 `INSERT` / `UPDATE` / `DELETE` 没有 `RETURNING` 子句，渲染�
 读取，因为语句提交之后该行就找不到了；`DELETE` 永远不会得到写后读取。
 
 当主键是单列、整型、数据库生成的列时，后端自行填充它（`MAX(pk) + 1`），并把第一个值通过
-`QueryResult.last_insert_id` 报告。方言的 `suggest_dml_returning` 将其描述为
-`LAST_INSERT_ID`：
+`QueryResult.last_insert_id` 报告。方言的 `suggest_dml_returning` 将其描述为立即返回的标量身份：
+`mechanism=IMMEDIATE`、`result=SCALAR`、`columns=KEY_ONLY`：
 
 - 单行 `save()` → `scope=SINGLE`；
-- `bulk_create` → `scope=FIRST_OF_BATCH` —— 只有第一个 id 可靠，`first + j` 只是尽力假设。
+- `bulk_create` → `scope=BATCH_SCALAR` —— 报告的一个值代表整批，`batch_keys=FROM_FIRST` 表示键
+  连续，因此 `first + j` 只是尽力假设。
 
 ### 跟进读取的配方
 
@@ -48,12 +49,11 @@ BigQuery 的 `INSERT` / `UPDATE` / `DELETE` 没有 `RETURNING` 子句，渲染�
 |---|---|
 | `timing` | `INSERT`/`UPDATE` 为 `AFTER_WRITE`；`DELETE` 为 `BEFORE_WRITE` |
 | `key_source` | 调用方已给主键时为 `PRIMARY_KEY`；`INSERT` 声明了自然键时为 `NATURAL_KEY`；其余为 `WRITE_PREDICATE` |
-| `columns` | `ANY` —— 读取需要整行 |
-| `scope` | `SINGLE`；批量时按行重复同一配方 |
-| `consistency` | `INSERT` 写后为 `SAME_SESSION`；`UPDATE` / `DELETE` 为 `SAME_TRANSACTION` |
+| `lock` | `NONE` —— 事务快照已经使该行保持稳定 |
 
-`INSERT` 的跟进读取依赖会话能看到自己刚写入的行，因此不需要显式事务。`UPDATE` 的读取必须看到
-写入完成后的行，`DELETE` 的预读必须在行消失之前看到它；两者都与写入共用同一个事务来获得这一保证。
+配方只描述读取方式；建议值自身的 `columns=ANY` 与 `scope=SINGLE` 表明读取需要整行，批量时按行
+重复。跟进读取始终与写入共用同一个事务 —— 这正是 `FOLLOW_UP` 的含义 —— 而 BigQuery 的快照隔离
+使写后读取能看到写入的行，写前预读能看到即将消失的行。
 
 `NONE` 表示表可写但没有可用于回读的键；它不携带配方，而任何非 `FOLLOW_UP` 的回答若携带配方，会在
 构造建议值时被拒绝。完整决策流程见核心文档

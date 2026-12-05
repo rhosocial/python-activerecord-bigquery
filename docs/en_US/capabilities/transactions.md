@@ -30,7 +30,7 @@ The dialect's `suggest_dml_returning` answers per operation:
 
 | Operation | Answer |
 |---|---|
-| `INSERT` | single-column integer database-generated key → `LAST_INSERT_ID`; caller key → `FOLLOW_UP` after the write by primary key; natural key → `FOLLOW_UP` after the write by natural key; otherwise `NONE` |
+| `INSERT` | single-column integer database-generated key → `IMMEDIATE` (a scalar identity); caller key → `FOLLOW_UP` after the write by primary key; natural key → `FOLLOW_UP` after the write by natural key; otherwise `NONE` |
 | `UPDATE` | caller key → `FOLLOW_UP` after the write by primary key; otherwise `FOLLOW_UP` after the write by the write predicate |
 | `DELETE` | caller key → `FOLLOW_UP` before the write by primary key; otherwise `FOLLOW_UP` before the write by the write predicate |
 
@@ -41,11 +41,13 @@ after-write read.
 
 When the primary key is a single, integer, database-generated column, the backend fills
 it itself (`MAX(pk) + 1`) and reports the first value through `QueryResult.last_insert_id`.
-The dialect's `suggest_dml_returning` describes that as `LAST_INSERT_ID`:
+The dialect's `suggest_dml_returning` describes that as an immediate scalar identity:
+`mechanism=IMMEDIATE`, `result=SCALAR`, `columns=KEY_ONLY`:
 
 - single-row `save()` → `scope=SINGLE`;
-- `bulk_create` → `scope=FIRST_OF_BATCH` — only the first id is reliable, and
-  `first + j` is a best-effort assumption.
+- `bulk_create` → `scope=BATCH_SCALAR` — one reported value stands for the whole batch,
+  and `batch_keys=FROM_FIRST` says the keys are consecutive, so `first + j` is a
+  best-effort assumption.
 
 ### The follow-up recipe
 
@@ -56,14 +58,13 @@ The dialect's `suggest_dml_returning` describes that as `LAST_INSERT_ID`:
 |---|---|
 | `timing` | `AFTER_WRITE` for `INSERT`/`UPDATE`; `BEFORE_WRITE` for `DELETE` |
 | `key_source` | `PRIMARY_KEY` when the caller supplied the key, `NATURAL_KEY` for an `INSERT` with a declared natural key, otherwise `WRITE_PREDICATE` |
-| `columns` | `ANY` — the read needs the whole row |
-| `scope` | `SINGLE`; a batch repeats the recipe once per row |
-| `consistency` | `SAME_SESSION` for the `INSERT` after-write; `SAME_TRANSACTION` for `UPDATE` and `DELETE` |
+| `lock` | `NONE` — the transaction's snapshot already holds the row still |
 
-An `INSERT` follow-up relies on the session seeing its own write, so it needs no explicit
-transaction. An `UPDATE` read must see the row exactly as the write leaves it, and a
-`DELETE` pre-read must see the row before it disappears; both share the write's
-transaction for that guarantee.
+The plan carries only the recipe; the answer's own `columns=ANY` and `scope=SINGLE` say the
+read needs the whole row and repeats once per row for a batch. A follow-up read always runs
+in the same transaction as the write — that is what `FOLLOW_UP` means — and BigQuery's
+snapshot isolation makes the after-write read see the written row and the delete pre-read
+see the row about to disappear.
 
 A `NONE` answer is the writable table with no key to read back by; it carries no recipe,
 and a recipe on any non-`FOLLOW_UP` answer is rejected when the suggestion is constructed.

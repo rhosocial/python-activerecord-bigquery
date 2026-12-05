@@ -13,11 +13,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     SuggestionPropertyReport,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
@@ -86,9 +84,7 @@ def test_view_is_not_writable_for_every_operation(dialect, operation):
     assert suggestion.mechanism is ReturningMechanism.NONE
     assert suggestion.result is ReturningResult.NONE
     assert suggestion.columns is ReturningColumns.NONE
-    assert suggestion.value_type is ReturningValueType.NONE
     assert suggestion.scope is ReturningScope.NONE
-    assert suggestion.consistency is ReturningConsistency.NONE
     assert suggestion.follow_up is None
 
 
@@ -102,17 +98,15 @@ def test_view_stays_unwritable_even_with_a_known_key(dialect):
 
 
 @pytest.mark.parametrize("bulk", [False, True])
-def test_insert_with_a_generated_integer_key_answers_through_last_insert_id(dialect, bulk):
-    """The backend fills the integer key itself and reports it via last_insert_id."""
+def test_insert_with_a_generated_integer_key_answers_with_an_immediate_scalar(dialect, bulk):
+    """The backend fills the integer key itself and reports it immediately."""
     request = _table_request(bulk=bulk)
     suggestion = dialect.suggest_dml_returning(request)
     assert suggestion.writable is True
-    assert suggestion.mechanism is ReturningMechanism.LAST_INSERT_ID
+    assert suggestion.mechanism is ReturningMechanism.IMMEDIATE
     assert suggestion.result is ReturningResult.SCALAR
-    assert suggestion.columns is ReturningColumns.PRIMARY_KEY_ONLY
-    assert suggestion.value_type is ReturningValueType.INTEGER
-    assert suggestion.scope is (ReturningScope.FIRST_OF_BATCH if bulk else ReturningScope.SINGLE)
-    assert suggestion.consistency is ReturningConsistency.NONE
+    assert suggestion.columns is ReturningColumns.KEY_ONLY
+    assert suggestion.scope is (ReturningScope.BATCH_SCALAR if bulk else ReturningScope.SINGLE)
     assert suggestion.follow_up is None
     assert suggestion.batch_keys is (BatchKeyLayout.FROM_FIRST if bulk else BatchKeyLayout.NONE)
 
@@ -125,15 +119,10 @@ def test_insert_with_a_caller_key_reads_after_the_write_by_primary_key(dialect):
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.columns is ReturningColumns.ANY
-    assert suggestion.value_type is ReturningValueType.ANY
     assert suggestion.scope is ReturningScope.SINGLE
-    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
-    assert suggestion.follow_up.columns is ReturningColumns.ANY
-    assert suggestion.follow_up.scope is ReturningScope.SINGLE
-    assert suggestion.follow_up.consistency is suggestion.consistency
     assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
@@ -142,11 +131,9 @@ def test_insert_with_a_natural_key_reads_after_the_write_by_natural_key(dialect)
         _string_table_request(DMLOperation.INSERT, natural_key=True)
     )
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
-    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.NATURAL_KEY
-    assert suggestion.follow_up.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
@@ -157,7 +144,6 @@ def test_insert_prefers_the_caller_key_over_a_natural_key(dialect):
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
-    assert suggestion.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
@@ -177,19 +163,15 @@ def test_update_with_a_caller_key_reads_after_the_write_by_primary_key(dialect):
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.result is ReturningResult.ROW
     assert suggestion.scope is ReturningScope.SINGLE
-    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
-    assert suggestion.follow_up.scope is ReturningScope.SINGLE
-    assert suggestion.follow_up.consistency is suggestion.consistency
     assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
 def test_update_without_a_caller_key_reads_after_the_write_by_predicate(dialect):
     suggestion = dialect.suggest_dml_returning(_table_request(operation=DMLOperation.UPDATE))
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
-    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.AFTER_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.WRITE_PREDICATE
@@ -211,11 +193,9 @@ def test_delete_with_a_caller_key_reads_before_the_write_by_primary_key(dialect)
     assert suggestion.writable is True
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.scope is ReturningScope.SINGLE
-    assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.BEFORE_WRITE
     assert suggestion.follow_up.key_source is FollowUpKeySource.PRIMARY_KEY
-    assert suggestion.follow_up.consistency is suggestion.consistency
     assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
@@ -235,8 +215,7 @@ def test_delete_never_reads_after_the_write(dialect, write_request):
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.follow_up is not None
     assert suggestion.follow_up.timing is FollowUpTiming.BEFORE_WRITE
-    assert suggestion.follow_up.scope is ReturningScope.SINGLE
-    assert suggestion.follow_up.consistency is ReturningConsistency.SAME_TRANSACTION
+    assert suggestion.scope is ReturningScope.SINGLE
     assert suggestion.follow_up.lock is FollowUpLock.NONE
 
 
@@ -255,8 +234,8 @@ def test_insert_follow_up_stays_single_scope_for_single_and_bulk(dialect, bulk):
     )
     assert suggestion.mechanism is ReturningMechanism.FOLLOW_UP
     assert suggestion.scope is ReturningScope.SINGLE
+    assert suggestion.batch_keys is BatchKeyLayout.NONE
     assert suggestion.follow_up is not None
-    assert suggestion.follow_up.scope is ReturningScope.SINGLE
 
 
 @pytest.mark.parametrize(
@@ -285,21 +264,17 @@ def test_follow_up_presence_matches_the_mechanism(
     )
     if suggestion.mechanism is ReturningMechanism.FOLLOW_UP:
         assert suggestion.follow_up is not None
-        assert suggestion.follow_up.consistency is suggestion.consistency
-        assert suggestion.consistency is ReturningConsistency.SAME_TRANSACTION
+        assert suggestion.scope is ReturningScope.SINGLE
         assert suggestion.follow_up.lock is FollowUpLock.NONE
-        assert suggestion.follow_up.scope is ReturningScope.SINGLE
+        assert suggestion.batch_keys is BatchKeyLayout.NONE
     else:
         assert suggestion.follow_up is None
 
 
 def test_no_returning_clause_is_ever_suggested(dialect):
-    """BigQuery has no RETURNING, OUTPUT or RETURNING INTO."""
-    immediate = {
-        ReturningMechanism.RETURNING,
-        ReturningMechanism.OUTPUT,
-        ReturningMechanism.RETURNING_INTO,
-    }
+    """BigQuery has no RETURNING, OUTPUT or RETURNING INTO clause to offer."""
+    for spelling in ("RETURNING", "OUTPUT", "RETURNING_INTO"):
+        assert not hasattr(ReturningMechanism, spelling)
     requests = [
         _view_request(),
         _table_request(),
@@ -311,9 +286,16 @@ def test_no_returning_clause_is_ever_suggested(dialect):
     ]
     for request in requests:
         suggestion = dialect.suggest_dml_returning(request)
-        assert suggestion.mechanism not in immediate
         assert isinstance(suggestion.mechanism, ReturningMechanism)
-        assert isinstance(suggestion.consistency, ReturningConsistency)
+        assert suggestion.mechanism in {
+            ReturningMechanism.IMMEDIATE,
+            ReturningMechanism.FOLLOW_UP,
+            ReturningMechanism.NONE,
+        }
+        if suggestion.mechanism is ReturningMechanism.IMMEDIATE:
+            # The only immediate answer is the scalar identity, never a row.
+            assert suggestion.result is ReturningResult.SCALAR
+            assert suggestion.columns is ReturningColumns.KEY_ONLY
 
 
 _REQUEST_FACTS = (

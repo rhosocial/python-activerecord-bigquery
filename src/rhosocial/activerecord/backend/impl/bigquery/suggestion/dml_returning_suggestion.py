@@ -56,11 +56,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     ObjectKind,
     PrimaryKeyShape,
     ReturningColumns,
-    ReturningConsistency,
     ReturningMechanism,
     ReturningResult,
     ReturningScope,
-    ReturningValueType,
     SuggestionPropertyReport,
     follow_up_read,
     suggestion_property_reports,
@@ -85,9 +83,7 @@ _NOT_WRITABLE = DMLReturningSuggestion(
     mechanism=ReturningMechanism.NONE,
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
 )
 
 # Table with no key: the write succeeds, but nothing can be handed back.
@@ -96,9 +92,7 @@ _NO_RETURN = DMLReturningSuggestion(
     mechanism=ReturningMechanism.NONE,
     result=ReturningResult.NONE,
     columns=ReturningColumns.NONE,
-    value_type=ReturningValueType.NONE,
     scope=ReturningScope.NONE,
-    consistency=ReturningConsistency.NONE,
 )
 
 
@@ -211,12 +205,10 @@ def _last_insert_id_plan(request: DMLReturningRequest) -> DMLReturningSuggestion
     return replace(
         DMLReturningSuggestion(
             writable=True,
-            mechanism=ReturningMechanism.LAST_INSERT_ID,
+            mechanism=ReturningMechanism.IMMEDIATE,
             result=ReturningResult.SCALAR,
-            columns=ReturningColumns.PRIMARY_KEY_ONLY,
-            value_type=ReturningValueType.INTEGER,
-            scope=ReturningScope.FIRST_OF_BATCH if request.bulk else ReturningScope.SINGLE,
-            consistency=ReturningConsistency.NONE,
+            columns=ReturningColumns.KEY_ONLY,
+            scope=ReturningScope.BATCH_SCALAR if request.bulk else ReturningScope.SINGLE,
             batch_keys=BatchKeyLayout.FROM_FIRST if request.bulk else BatchKeyLayout.NONE,
         ),
         property_reports=_reports(
@@ -245,10 +237,9 @@ def _follow_up_plan(
     key_source: FollowUpKeySource,
     *,
     timing: FollowUpTiming,
-    consistency: ReturningConsistency,
     lock: FollowUpLock,
 ) -> DMLReturningSuggestion:
-    """A single-row read-back whose recipe matches its declared consistency."""
+    """A single-row read-back whose recipe matches its declared timing."""
     if key_source is FollowUpKeySource.PRIMARY_KEY:
         honoured = ("object_kind", "primary_key", "caller_key", "operation")
         reasons = _key_reasons(
@@ -295,10 +286,8 @@ def _follow_up_plan(
             mechanism=ReturningMechanism.FOLLOW_UP,
             result=ReturningResult.ROW,
             columns=ReturningColumns.ANY,
-            value_type=ReturningValueType.ANY,
             scope=ReturningScope.SINGLE,
-            consistency=consistency,
-            follow_up=follow_up_read(key_source, timing=timing, consistency=consistency, lock=lock),
+            follow_up=follow_up_read(key_source, timing=timing, lock=lock),
         ),
         property_reports=_reports(honoured, reasons),
     )
@@ -325,7 +314,6 @@ class BigQueryDMLReturningSuggestionMixin:
                     request,
                     FollowUpKeySource.PRIMARY_KEY,
                     timing=FollowUpTiming.AFTER_WRITE,
-                    consistency=ReturningConsistency.SAME_TRANSACTION,
                     lock=FollowUpLock.NONE,
                 )
             if request.natural_key:
@@ -333,7 +321,6 @@ class BigQueryDMLReturningSuggestionMixin:
                     request,
                     FollowUpKeySource.NATURAL_KEY,
                     timing=FollowUpTiming.AFTER_WRITE,
-                    consistency=ReturningConsistency.SAME_TRANSACTION,
                     lock=FollowUpLock.NONE,
                 )
             return _no_return(request)
@@ -348,7 +335,6 @@ class BigQueryDMLReturningSuggestionMixin:
                 request,
                 key_source,
                 timing=FollowUpTiming.AFTER_WRITE,
-                consistency=ReturningConsistency.SAME_TRANSACTION,
                 lock=FollowUpLock.NONE,
             )
 
@@ -362,6 +348,5 @@ class BigQueryDMLReturningSuggestionMixin:
             request,
             key_source,
             timing=FollowUpTiming.BEFORE_WRITE,
-            consistency=ReturningConsistency.SAME_TRANSACTION,
             lock=FollowUpLock.NONE,
         )
