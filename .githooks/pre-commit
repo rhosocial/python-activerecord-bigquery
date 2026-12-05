@@ -3,11 +3,10 @@
 #
 # Commit policy hook -- one author, one signer, no co-authors.
 # Enable it with:  git config core.hooksPath .githooks
-# The policy itself lives in tools/commit_policy.py and is the same file CI
-# runs over the commit range, so a commit that passes here also passes there.
+# The policy lives next to this file, in commit_policy.py, and is the same
+# file everywhere; a commit that passes here also passes anywhere else.
 
 here=$(dirname "$0")
-root=$(git rev-parse --show-toplevel 2>/dev/null) || root="."
 
 for py in python3 python py; do
     if command -v "$py" >/dev/null 2>&1; then
@@ -21,4 +20,4 @@ if [ -z "$PY" ]; then
     exit 1
 fi
 
-exec "$PY" "$root/tools/commit_policy.py" --hook
+exec "$PY" "$here/commit_policy.py" --hook
