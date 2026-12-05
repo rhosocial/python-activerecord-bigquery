@@ -9,9 +9,11 @@ reason for each ``False`` is recorded next to the answer and pinned by the
 tests; no constructor is handed SQL text assembled by this module.
 
 A refusal also reports, per property the point carries, why that property
-cannot be honoured, and names the alternatives BigQuery does offer. Only the
-properties the point's contract actually carries are reported, in the order the
-contract lists them.
+cannot be honoured, and names the alternatives BigQuery does offer -- by their
+``ChangePointFallback`` kind, since what the renderer spells for each kind is
+the renderer's business; the wording that says how to use the kind stays in
+``reason``. Only the properties the point's contract actually carries are
+reported, in the order the contract lists them.
 
 Source of the grammar quoted below (transcribed and verified by the existing
 capability modules and tests, not re-measured here):
@@ -57,6 +59,7 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableForeignKeyConstraint,
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     TableConstraintChangeSuggestion,
@@ -78,13 +81,16 @@ def _refuse(
     reasons: Mapping[str, str],
     *,
     reason: str,
-    alternatives: Sequence[str] = (),
+    alternatives: Sequence[ChangePointFallback] = (),
 ) -> Any:
     """Copy the point into an explicit ``False`` answer that explains itself.
 
     The context fields stay as the caller built them; only the tri-state,
     alternatives, reason and per-property reports change. A refusal therefore
     still names the table and the declarations it was asked about.
+    ``alternatives`` carries ``ChangePointFallback`` kinds, so the caller reads
+    which mechanism is open to it; the words that spell each kind out stay in
+    ``reason``.
     """
     return replace(
         point,
@@ -142,9 +148,10 @@ class BigQueryColumnReorderSuggestionMixin:
             reason=(
                 "GoogleSQL has no FIRST / AFTER / BEFORE clause and column order is "
                 "fixed at CREATE time, so no statement this dialect renders can "
-                "reorder an existing table's columns"
+                "reorder an existing table's columns; the only route is REBUILD - "
+                "recreate the table with the new column order"
             ),
-            alternatives=("recreate the table with the new column order",),
+            alternatives=(ChangePointFallback.REBUILD,),
         )
 
 
@@ -195,9 +202,12 @@ class BigQueryTableConstraintChangeSuggestionMixin:
                 },
                 reason=(
                     "only live TableConstraint declarations can be rendered; the "
-                    "planner's frozen projections are not decoded into expression nodes"
+                    "planner's frozen projections are not decoded into expression "
+                    "nodes, so the declarations have to be supplied - "
+                    "SUPPLY_DECLARATION: declare the constraints as live "
+                    "TableConstraint objects"
                 ),
-                alternatives=("declare the constraints as live TableConstraint objects",),
+                alternatives=(ChangePointFallback.SUPPLY_DECLARATION,),
             )
         if any(not isinstance(item.branch, TableForeignKeyConstraint) for item in candidates):
             return _refuse(
@@ -219,9 +229,11 @@ class BigQueryTableConstraintChangeSuggestionMixin:
                 },
                 reason=(
                     "GoogleSQL names only a table-level foreign key in ADD / DROP "
-                    "CONSTRAINT; another constraint kind cannot be added or dropped"
+                    "CONSTRAINT; another constraint kind cannot be added or dropped, "
+                    "so the declaration has to be supplied - SUPPLY_DECLARATION: "
+                    "declare the constraint at CREATE time instead"
                 ),
-                alternatives=("declare the constraint at CREATE time instead",),
+                alternatives=(ChangePointFallback.SUPPLY_DECLARATION,),
             )
         if any(not isinstance(item.name, str) or not item.name.strip() for item in candidates):
             return _refuse(
@@ -236,9 +248,10 @@ class BigQueryTableConstraintChangeSuggestionMixin:
                 },
                 reason=(
                     "only a named foreign key can be added or dropped; a constraint "
-                    "without a name cannot be targeted"
+                    "without a name cannot be targeted, so the missing fact has to be "
+                    "named - SUPPLY_FIELD: give the foreign key a name"
                 ),
-                alternatives=("give the foreign key a name",),
+                alternatives=(ChangePointFallback.SUPPLY_FIELD,),
             )
         # NOT ENFORCED is inside the ADD production. Adding a constraint
         # without that marker would render SQL the grammar does not accept.
@@ -262,9 +275,11 @@ class BigQueryTableConstraintChangeSuggestionMixin:
                 },
                 reason=(
                     "the ADD production requires NOT ENFORCED; an enforced declaration "
-                    "would render SQL the grammar rejects"
+                    "would render SQL the grammar rejects, and the engine offers the "
+                    "other clause for the same intent - OTHER_CLAUSE: declare the "
+                    "foreign key NOT ENFORCED"
                 ),
-                alternatives=("declare the foreign key NOT ENFORCED",),
+                alternatives=(ChangePointFallback.OTHER_CLAUSE,),
             )
 
         table_name = point.table_name
@@ -281,8 +296,11 @@ class BigQueryTableConstraintChangeSuggestionMixin:
                         "no statement is built until there is a table to alter"
                     ),
                 },
-                reason="no table was supplied to alter",
-                alternatives=("set table_name on the change point",),
+                reason=(
+                    "no table was supplied to alter, so the change point has to carry "
+                    "it - SUPPLY_FIELD: set table_name on the change point"
+                ),
+                alternatives=(ChangePointFallback.SUPPLY_FIELD,),
             )
         table = Table(self, table_name)
 
@@ -331,9 +349,11 @@ class BigQueryTableIndexChangeSuggestionMixin:
             },
             reason=(
                 "BigQuery has only CREATE / DROP / ALTER SEARCH INDEX (and preview AI "
-                "INDEX), no plain index DDL, and the shared index nodes model none of it"
+                "INDEX), no plain index DDL, and the shared index nodes model none "
+                "of it; the only route is REBUILD - recreate the table with the "
+                "columns in CLUSTER BY"
             ),
-            alternatives=("recreate the table with the columns in CLUSTER BY",),
+            alternatives=(ChangePointFallback.REBUILD,),
         )
 
 
@@ -372,10 +392,13 @@ class BigQueryPartitionSchemeChangeSuggestionMixin:
             },
             reason=(
                 "BigQuery cannot change a table's partitioning scheme in place; a "
-                "rebuild is destructive and is never offered automatically"
+                "rebuild is destructive and is never offered automatically, so the "
+                "change has to be taken outside this statement - a REBUILD under "
+                "an AUTHORISED_PLAN: recreate the table with the new partitioning "
+                "as a separate, explicitly authorized plan"
             ),
             alternatives=(
-                "recreate the table with the new partitioning as a separate, "
-                "explicitly authorized plan",
+                ChangePointFallback.REBUILD,
+                ChangePointFallback.AUTHORISED_PLAN,
             ),
         )

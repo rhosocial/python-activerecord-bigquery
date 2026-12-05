@@ -1,10 +1,16 @@
 # tests/rhosocial/activerecord_bigquery_test/feature/backend/dialect/test_dml_returning_suggestion.py
-"""BigQuery's DML-return suggestion: operation-aware follow-up, or nothing."""
+"""BigQuery's DML-return suggestion: operation-aware follow-up, or nothing.
+
+The closed vocabulary is an enum: a refusal's ``alternatives`` is a tuple of
+``DMLReturningFallback`` kinds rather than free prose. The prose that used to
+live in ``alternatives`` moved into ``reason``, so it is asserted below instead.
+"""
 
 import pytest
 from rhosocial.activerecord.backend.suggestion.definitions import (
     BatchKeyLayout,
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -379,8 +385,9 @@ def test_a_view_refusal_states_why_and_names_an_alternative(dialect):
     )
 
     assert suggestion.state == "absent"
-    assert suggestion.reason
-    assert suggestion.alternatives
+    assert suggestion.alternatives == (DMLReturningFallback.WRITABLE_OBJECT,)
+    # The prose that used to spell the alternative out now lives in reason.
+    assert "write the view's base table instead" in suggestion.reason
     refused = {report.name for report in suggestion.property_reports if not report.honoured}
     assert refused == {"primary_key", "natural_key", "caller_key", "bulk"}
 
@@ -389,12 +396,32 @@ def test_a_keyless_insert_states_why_and_what_would_make_it_readable(dialect):
     suggestion = dialect.suggest_dml_returning(_table_request(primary_key=None))
 
     assert suggestion.state == "absent"
-    assert suggestion.reason
-    assert suggestion.alternatives
+    assert suggestion.alternatives == (DMLReturningFallback.SUPPLY_KEY,)
+    # Every wording that used to be a separate alternative still reads, and the
+    # generated-key clause is named for this keyless shape.
+    for prose in (
+        "supply the caller key so the inserted row can be read back",
+        "declare a natural key",
+        "declare a single INTEGER database-generated primary key",
+    ):
+        assert prose in suggestion.reason
     assert "primary_key" not in _honoured(suggestion)
     assert {"natural_key", "caller_key", "bulk"} <= set(
         report.name for report in suggestion.property_reports if not report.honoured
     )
+
+
+def test_a_generated_key_shape_does_not_ask_for_a_natural_key_to_be_created(dialect):
+    """The conditional clause follows the key shape, as it did as a list."""
+    suggestion = dialect.suggest_dml_returning(
+        _table_request(
+            primary_key=PrimaryKeyShape(columns=("id",), integer=True, database_generated=False)
+        )
+    )
+
+    assert suggestion.alternatives == (DMLReturningFallback.SUPPLY_KEY,)
+    assert "declare a single INTEGER database-generated primary key" in suggestion.reason
+    assert "declare a natural key" in suggestion.reason
 
 
 def test_a_follow_up_that_cannot_widen_a_batch_says_so(dialect):
