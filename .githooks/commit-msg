@@ -1,0 +1,23 @@
+#!/bin/sh
+# .githooks/commit-msg
+#
+# Commit policy hook, message half -- no co-authors. git writes the finished
+# message after pre-commit, so the trailer check must live here (a pre-commit
+# hook would still read the previous message). The identity and signing checks
+# live in pre-commit next door; both call commit_policy.py.
+
+here=$(dirname "$0")
+
+for py in python3 python py; do
+    if command -v "$py" >/dev/null 2>&1; then
+        PY="$py"
+        break
+    fi
+done
+
+if [ -z "$PY" ]; then
+    echo "commit-policy: no python interpreter found; refusing to commit unverified" >&2
+    exit 1
+fi
+
+exec "$PY" "$here/commit_policy.py" --message-file "$1"
