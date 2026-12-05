@@ -14,10 +14,10 @@ So only the ``build`` and ``table_drop`` intents have a real mechanism:
   "this backend has no mechanism" rather than treating it as "no action".
 
 Every answer also explains itself: a refusal carries a ``reason`` and names the
-alternative mechanisms BigQuery does offer (DML against the partition, a
-table-level expiration option, or a table rebuild), and every answer reports,
-per property the request asked about, whether it was honoured. A property the
-caller never asked about is never reported.
+alternative mechanisms BigQuery does offer — by their ``PartitionFallback``
+kind, since what the renderer spells for each kind is the renderer's business —
+and every answer reports, per property the request asked about, whether it was
+honoured. A property the caller never asked about is never reported.
 """
 
 from rhosocial.activerecord.backend.expression.objects import Table
@@ -26,7 +26,9 @@ from rhosocial.activerecord.backend.suggestion.definitions import (
     PartitionAddSuggestion,
     PartitionBuildSuggestion,
     PartitionDropSuggestion,
+    PartitionFallback,
     PartitionMergeSuggestion,
+    PartitionProperty,
     PartitionRetentionSuggestion,
     PartitionSplitSuggestion,
     PartitionTableAlterSuggestion,
@@ -53,21 +55,25 @@ class BigQueryPartitionBuildSuggestionMixin:
         """Suggest the table-level PARTITION BY / CLUSTER BY clause.
 
         The request's first definition is the partition expression and its
-        ``keys`` are the clustering columns; the partitioning strategy carried
-        by ``request.strategy`` is rendered from the definition, not from a
-        separate plan field.
+        ``cluster_keys`` are the clustering columns; ``keys`` addresses the
+        partitioning columns themselves and is deliberately *not* read here,
+        because on BigQuery the two lists are separate arguments of the clause.
+        The partitioning strategy carried by ``request.strategy`` is rendered
+        from the definition, not from a separate plan field.
         """
         from ..expression.query_parts.partition import BigQueryTablePartitionByClause
 
         requested = request.requested
         definitions = request.definitions
-        cluster_by = request.keys or None
+        cluster_by = request.cluster_keys or None
         partition_expression = definitions[0] if definitions else None
         if partition_expression is None and not cluster_by:
             reasons = {
-                "strategy": "no partitioning declaration was supplied to build from",
-                "keys": "no clustering keys were supplied",
-                "definitions": "no partition expression was supplied",
+                PartitionProperty.STRATEGY: (
+                    "no partitioning declaration was supplied to build from"
+                ),
+                PartitionProperty.KEYS: "no clustering keys were supplied",
+                PartitionProperty.DEFINITIONS: "no partition expression was supplied",
             }
             return PartitionBuildSuggestion(
                 False,
@@ -78,14 +84,16 @@ class BigQueryPartitionBuildSuggestionMixin:
         honoured = []
         reasons = {}
         if partition_expression is not None:
-            honoured.extend(("strategy", "definitions"))
+            honoured.extend((PartitionProperty.STRATEGY, PartitionProperty.DEFINITIONS))
         else:
-            reasons["strategy"] = "clustering only; no partition expression was supplied"
-            reasons["definitions"] = "no partition expression was supplied"
+            reasons[PartitionProperty.STRATEGY] = (
+                "clustering only; no partition expression was supplied"
+            )
+            reasons[PartitionProperty.DEFINITIONS] = "no partition expression was supplied"
         if cluster_by:
-            honoured.append("keys")
+            honoured.append(PartitionProperty.KEYS)
         else:
-            reasons["keys"] = "no clustering keys were supplied"
+            reasons[PartitionProperty.KEYS] = "no clustering keys were supplied"
         return PartitionBuildSuggestion(
             (clause,),
             property_reports=partition_property_reports(requested, honoured, reasons),
@@ -114,7 +122,9 @@ class BigQueryPartitionTableDropSuggestionMixin:
             return PartitionTableDropSuggestion(
                 False,
                 reason=reason,
-                property_reports=partition_property_reports(requested, (), {"table": reason}),
+                property_reports=partition_property_reports(
+                    requested, (), {PartitionProperty.TABLE: reason}
+                ),
             )
         return PartitionTableDropSuggestion(
             (DropTableStatement(self, table),),
@@ -128,17 +138,21 @@ class BigQueryPartitionAddSuggestionMixin:
     def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
         """Report that partitions cannot be added explicitly."""
         reason = (
-            "BigQuery has no ADD PARTITION statement; partitions are created "
-            "implicitly when rows are written"
+            "BigQuery has no ADD PARTITION statement; a partition exists only "
+            "once rows land in it, so the mechanism is DML - INSERT the rows, "
+            "which creates the partition implicitly"
         )
         return PartitionAddSuggestion(
             False,
-            alternatives=("INSERT the rows (partitions are created implicitly)",),
+            alternatives=(PartitionFallback.DML,),
             reason=reason,
             property_reports=partition_property_reports(
                 request.requested,
                 (),
-                {"table": reason, "definitions": "there is no add to declare definitions in"},
+                {
+                    PartitionProperty.TABLE: reason,
+                    PartitionProperty.DEFINITIONS: "there is no add to declare definitions in",
+                },
             ),
         )
 
@@ -150,16 +164,20 @@ class BigQueryPartitionDropSuggestionMixin:
         """Report that partitions cannot be dropped explicitly."""
         reason = (
             "BigQuery has no DROP PARTITION statement; a partition is emptied by "
-            "deleting the rows it holds"
+            "deleting the rows it holds, so the mechanism is DML - DELETE the "
+            "rows in the partition"
         )
         return PartitionDropSuggestion(
             False,
-            alternatives=("DELETE the rows in the partition",),
+            alternatives=(PartitionFallback.DML,),
             reason=reason,
             property_reports=partition_property_reports(
                 request.requested,
                 (),
-                {"table": reason, "names": "there is no drop to name partitions in"},
+                {
+                    PartitionProperty.TABLE: reason,
+                    PartitionProperty.NAMES: "there is no drop to name partitions in",
+                },
             ),
         )
 
@@ -172,20 +190,24 @@ class BigQueryPartitionRetentionSuggestionMixin:
     ) -> PartitionRetentionSuggestion:
         """Report that retention is a table-level option, not a partition statement."""
         reason = (
-            "BigQuery has no partition-level retention DDL; expiry is set through "
-            "the table-level partition_expiration_days option"
+            "BigQuery has no partition-level retention DDL; expiry is a "
+            "table-level option - set partition_expiration_days on the table"
         )
         return PartitionRetentionSuggestion(
             False,
-            alternatives=("set the table-level partition_expiration_days option",),
+            alternatives=(PartitionFallback.TABLE_OPTION,),
             reason=reason,
             property_reports=partition_property_reports(
                 request.requested,
                 (),
                 {
-                    "strategy": reason,
-                    "cutoff": "there is no partition retention statement to apply a cutoff to",
-                    "table": "there is no partition retention statement to target a table with",
+                    PartitionProperty.STRATEGY: reason,
+                    PartitionProperty.CUTOFF: (
+                        "there is no partition retention statement to apply a cutoff to"
+                    ),
+                    PartitionProperty.TABLE: (
+                        "there is no partition retention statement to target a table with"
+                    ),
                 },
             ),
         )
@@ -200,18 +222,20 @@ class BigQueryPartitionTableAlterSuggestionMixin:
         """Report that the scheme cannot be altered in place."""
         reason = (
             "BigQuery cannot change a table's partitioning in place; the table "
-            "must be recreated with the new declaration"
+            "must be recreated with the new partitioning"
         )
         return PartitionTableAlterSuggestion(
             False,
-            alternatives=("recreate the table with the new partitioning",),
+            alternatives=(PartitionFallback.REBUILD,),
             reason=reason,
             property_reports=partition_property_reports(
                 request.requested,
                 (),
                 {
-                    "table": reason,
-                    "strategy": "no in-place statement can apply a new partitioning strategy",
+                    PartitionProperty.TABLE: reason,
+                    PartitionProperty.STRATEGY: (
+                        "no in-place statement can apply a new partitioning strategy"
+                    ),
                 },
             ),
         )
@@ -222,18 +246,25 @@ class BigQueryPartitionSplitSuggestionMixin:
 
     def suggest_partition_split(self, request: PartitionRequest) -> PartitionSplitSuggestion:
         """Report that no partition can be split by DDL."""
-        reason = "BigQuery has no SPLIT PARTITION statement"
+        reason = (
+            "BigQuery has no SPLIT PARTITION statement; the source rows have to "
+            "be written into separate tables per range"
+        )
         return PartitionSplitSuggestion(
             False,
-            alternatives=("write the source rows into separate tables per range",),
+            alternatives=(PartitionFallback.WRITE_SEPARATE_TABLES,),
             reason=reason,
             property_reports=partition_property_reports(
                 request.requested,
                 (),
                 {
-                    "table": reason,
-                    "source": "no split statement exists to read a source partition",
-                    "target": "no split statement exists to write target partitions",
+                    PartitionProperty.TABLE: reason,
+                    PartitionProperty.SOURCE: (
+                        "no split statement exists to read a source partition"
+                    ),
+                    PartitionProperty.TARGET: (
+                        "no split statement exists to write target partitions"
+                    ),
                 },
             ),
         )
@@ -244,12 +275,15 @@ class BigQueryPartitionMergeSuggestionMixin:
 
     def suggest_partition_merge(self, request: PartitionRequest) -> PartitionMergeSuggestion:
         """Report that no partitions can be merged by DDL."""
-        reason = "BigQuery has no MERGE PARTITIONS statement"
+        reason = (
+            "BigQuery has no MERGE PARTITIONS statement; the rows have to be "
+            "rewritten into one partition with CREATE OR REPLACE TABLE"
+        )
         return PartitionMergeSuggestion(
             False,
-            alternatives=("rewrite the rows into one partition with CREATE OR REPLACE TABLE",),
+            alternatives=(PartitionFallback.CREATE_OR_REPLACE,),
             reason=reason,
             property_reports=partition_property_reports(
-                request.requested, (), {"strategy": reason}
+                request.requested, (), {PartitionProperty.STRATEGY: reason}
             ),
         )
