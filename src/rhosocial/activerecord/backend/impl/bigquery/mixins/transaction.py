@@ -11,6 +11,7 @@ dropped by core's generic renderer.
 from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.transaction import IsolationLevel
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
@@ -29,6 +30,26 @@ class BigQueryTransactionMixin:
     #: No group-level master gate: the transaction statements exist, and only
     #: the lock-wait pair has its own probe, which the formatters read.
     __capability_gate__ = False
+
+    def supports_isolation_level(self, level: IsolationLevel) -> bool:
+        """Whether this dialect can request *level* for a transaction.
+
+        Only ``SNAPSHOT`` answers ``True``, and not because it can be
+        requested: every multi-statement transaction already reads from a
+        consistent snapshot, and ``BEGIN TRANSACTION`` has no isolation-level
+        clause through which another level could be asked for. ``SNAPSHOT`` is
+        accepted as a statement of the engine's fixed behaviour; asking for
+        ``SERIALIZABLE``, ``REPEATABLE_READ``, ``READ_COMMITTED`` or
+        ``READ_UNCOMMITTED`` cannot be honoured, because BigQuery offers no
+        statement that could lower the guarantee.
+
+        Reference (fetched 2026-12-05): the multi-statement transactions
+        document says transactions ensure data integrity "through snapshot
+        isolation", and introduces one with ``BEGIN TRANSACTION``; it contains
+        neither ``SET TRANSACTION`` nor any isolation-level clause.
+        https://cloud.google.com/bigquery/docs/transactions
+        """
+        return level is IsolationLevel.SNAPSHOT
 
     def supports_transaction_wait(self) -> bool:
         """Whether the transaction lock-wait clause (``WAIT`` / ``NO WAIT``) exists.
