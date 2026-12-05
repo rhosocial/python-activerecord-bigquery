@@ -2,11 +2,11 @@
 """The dialect's isolation-level answer and the managers that apply it.
 
 BigQuery transactions always run under snapshot isolation and ``BEGIN
-TRANSACTION`` has no isolation-level clause, so the dialect answers ``True``
-for ``SNAPSHOT`` only.  Accepting a level therefore sends no SQL: the begin
-path records exactly the documented ``BEGIN TRANSACTION`` / ``COMMIT
-TRANSACTION`` pair.  A level the engine cannot request is refused before any
-SQL is sent, and the previously accepted level stays in place.
+TRANSACTION`` has no isolation-level clause, so the dialect declares
+``SNAPSHOT`` only.  Accepting a level therefore sends no SQL: the begin path
+records exactly the documented ``BEGIN TRANSACTION`` / ``COMMIT TRANSACTION``
+pair.  A level the engine cannot request is refused before any SQL is sent,
+and the previously accepted level stays in place.
 
 Primary source (fetched 2026-12-05):
 https://cloud.google.com/bigquery/docs/transactions -- the page describes
@@ -70,16 +70,19 @@ class TestDialectAnswer:
 
     @pytest.mark.parametrize("level", list(IsolationLevel))
     def test_only_snapshot_is_declared(self, dialect, level):
-        assert dialect.supports_isolation_level(level) is (level is IsolationLevel.SNAPSHOT)
+        levels = dialect.supported_isolation_levels()
+        assert (level in levels) is (level is IsolationLevel.SNAPSHOT)
 
-    def test_every_other_level_is_refused(self, dialect):
+    def test_the_declared_set_is_snapshot_alone(self, dialect):
+        levels = dialect.supported_isolation_levels()
+        assert levels == (IsolationLevel.SNAPSHOT,)
         for level in (
             IsolationLevel.SERIALIZABLE,
             IsolationLevel.REPEATABLE_READ,
             IsolationLevel.READ_COMMITTED,
             IsolationLevel.READ_UNCOMMITTED,
         ):
-            assert dialect.supports_isolation_level(level) is False
+            assert level not in levels
 
     def test_begin_carries_no_isolation_clause(self, dialect):
         assert dialect.supports_isolation_level_in_begin() is False

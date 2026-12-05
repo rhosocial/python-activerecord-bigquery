@@ -31,17 +31,16 @@ class BigQueryTransactionMixin:
     #: the lock-wait pair has its own probe, which the formatters read.
     __capability_gate__ = False
 
-    def supports_isolation_level(self, level: IsolationLevel) -> bool:
-        """Whether this dialect can request *level* for a transaction.
+    def supported_isolation_levels(self) -> Tuple[IsolationLevel, ...]:
+        """The isolation levels this dialect can offer: ``SNAPSHOT`` only.
 
-        Only ``SNAPSHOT`` answers ``True``, and not because it can be
-        requested: every multi-statement transaction already reads from a
-        consistent snapshot, and ``BEGIN TRANSACTION`` has no isolation-level
-        clause through which another level could be asked for. ``SNAPSHOT`` is
-        accepted as a statement of the engine's fixed behaviour; asking for
-        ``SERIALIZABLE``, ``REPEATABLE_READ``, ``READ_COMMITTED`` or
-        ``READ_UNCOMMITTED`` cannot be honoured, because BigQuery offers no
-        statement that could lower the guarantee.
+        ``SNAPSHOT`` is listed not because it can be requested but because it
+        is what every multi-statement transaction already gets: the engine
+        reads from a consistent snapshot, and ``BEGIN TRANSACTION`` has no
+        isolation-level clause through which another level could be asked for.
+        ``SERIALIZABLE``, ``REPEATABLE_READ``, ``READ_COMMITTED`` and
+        ``READ_UNCOMMITTED`` are absent because BigQuery offers no statement
+        that could lower the guarantee.
 
         Reference (fetched 2026-12-05): the multi-statement transactions
         document says transactions ensure data integrity "through snapshot
@@ -49,7 +48,7 @@ class BigQueryTransactionMixin:
         neither ``SET TRANSACTION`` nor any isolation-level clause.
         https://cloud.google.com/bigquery/docs/transactions
         """
-        return level is IsolationLevel.SNAPSHOT
+        return (IsolationLevel.SNAPSHOT,)
 
     def supports_transaction_wait(self) -> bool:
         """Whether the transaction lock-wait clause (``WAIT`` / ``NO WAIT``) exists.
