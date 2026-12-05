@@ -255,10 +255,11 @@ class BigQueryDialect(
     # BigQuery name unqualified and still produce well-formed SQL.
     BigQueryNamespaceMixin,
     SQLDialectBase,
-    # Insert-return policy: BigQuery offers no RETURNING clause, no
-    # LAST_INSERT_ID and no auto-increment column, so the answer is a
-    # follow-up read by a known unique key inside the same multi-statement
-    # transaction, or an explicit "none". This is the one suggestion hook that
+    # Insert-return policy: BigQuery offers no RETURNING clause and no native
+    # auto-increment; it can fill a single integer key itself and report that
+    # immediately as a scalar, otherwise the answer is a follow-up read by a
+    # known unique key inside the same multi-statement transaction, or an
+    # explicit "none". This is the one suggestion hook that
     # subclasses a core protocol, and a protocol carries an __init__; placing
     # it after SQLDialectBase keeps the base constructor (and strict_validation)
     # authoritative. It overrides no member core declares, so no lookup
