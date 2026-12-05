@@ -4,7 +4,7 @@
 This is the backend-named feature group for the proprietary partition clause
 in ``impl.bigquery.expression.query_parts.partition``.  It composes core's
 ``PartitionMixin`` -- the capability surface (``supports_table_partitioning``,
-``partition_capability`` and the per-strategy gates) -- and adds the one
+``supports_automatic_partitioning`` and the per-strategy gates) -- and adds the one
 formatter core has no counterpart for: the BigQuery-specific
 ``PARTITION BY`` / ``CLUSTER BY`` clause.
 
@@ -205,8 +205,8 @@ class BigQueryPartitionMixin(PartitionMixin):
 
     Inherits core's ``PartitionMixin`` so the ``PartitionSupport`` protocol is
     complete: without that base the dialect raised ``AttributeError`` for
-    ``supports_table_partitioning`` and ``partition_capability`` even though
-    it already rendered ``PARTITION BY``.
+    ``supports_table_partitioning`` even though it already rendered
+    ``PARTITION BY``.
     """
 
     #: No group-level master gate: the kind probes and the lifecycle
@@ -223,9 +223,10 @@ class BigQueryPartitionMixin(PartitionMixin):
         backend's decorator node renders).  Both mechanisms are already
         modelled.
 
-        ``partition_capability()`` therefore derives ``NATIVE``; BigQuery does
-        not need the ``AUTOMATIC`` override, because partition DDL exists and
-        partitions can be targeted.
+        The caller therefore derives the ``NATIVE`` partition mode from
+        ``supports_table_partitioning()``; BigQuery leaves
+        ``supports_automatic_partitioning`` ``False``, because partition DDL
+        exists and partitions can be targeted.
 
         References (fetched 2026-11-25):
         https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#create_table_statement
