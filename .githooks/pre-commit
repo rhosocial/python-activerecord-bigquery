@@ -1,0 +1,24 @@
+#!/bin/sh
+# .githooks/pre-commit
+#
+# Commit policy hook -- one author, one signer, no co-authors.
+# Enable it with:  git config core.hooksPath .githooks
+# The policy itself lives in tools/commit_policy.py and is the same file CI
+# runs over the commit range, so a commit that passes here also passes there.
+
+here=$(dirname "$0")
+root=$(git rev-parse --show-toplevel 2>/dev/null) || root="."
+
+for py in python3 python py; do
+    if command -v "$py" >/dev/null 2>&1; then
+        PY="$py"
+        break
+    fi
+done
+
+if [ -z "$PY" ]; then
+    echo "commit-policy: no python interpreter found; refusing to commit unverified" >&2
+    exit 1
+fi
+
+exec "$PY" "$root/tools/commit_policy.py" --hook
