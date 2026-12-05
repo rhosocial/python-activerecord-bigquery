@@ -11,6 +11,10 @@ them. Evidence source for all of them:
 
 The same points are fed through core's ``resolve_point`` consumer so the
 tri-state is checked as a caller sees it, not only as a return value.
+
+The closed vocabulary is an enum: a refusal's ``alternatives`` is a tuple of
+``ChangePointFallback`` kinds, not free prose. The prose that used to spell each
+alternative out moved into ``reason``, so it is asserted below instead.
 """
 
 import inspect
@@ -31,6 +35,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_table import (
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ChangePointFallback,
     ColumnReorderSuggestion,
     PartitionSchemeChangeSuggestion,
     SuggestionPropertyReport,
@@ -498,3 +503,121 @@ class TestRefusalReports:
         index = dialect.suggest_table_index_change(TableIndexChangeSuggestion(table_name="t"))
         assert "new_partition_declaration" not in _report_names(reorder)
         assert "old_fields" not in _report_names(index)
+
+
+#: Every refusal, by the method that answers it: the change point it carries,
+#: the ``ChangePointFallback`` kinds it names, and the wording that moved out of
+#: ``alternatives`` into ``reason``.
+_REFUSALS = (
+    (
+        "column-reorder",
+        "suggest_column_reorder",
+        lambda d: ColumnReorderSuggestion(
+            table_name="t",
+            old_order=("a", "b"),
+            new_order=("b", "a"),
+            reordered_columns=("a", "b"),
+        ),
+        (ChangePointFallback.REBUILD,),
+        "recreate the table with the new column order",
+    ),
+    (
+        "constraint-frozen",
+        "suggest_table_constraint_change",
+        lambda d: TableConstraintChangeSuggestion(
+            table_name="t", old_constraints=(("params", (("name", "fk_a"),)),)
+        ),
+        (ChangePointFallback.SUPPLY_DECLARATION,),
+        "declare the constraints as live TableConstraint objects",
+    ),
+    (
+        "constraint-kind",
+        "suggest_table_constraint_change",
+        lambda d: TableConstraintChangeSuggestion(
+            table_name="t",
+            new_constraints=(TableConstraint(d, branch=TablePrimaryKeyConstraint(d, ["a"])),),
+        ),
+        (ChangePointFallback.SUPPLY_DECLARATION,),
+        "declare the constraint at CREATE time instead",
+    ),
+    (
+        "constraint-unnamed",
+        "suggest_table_constraint_change",
+        lambda d: TableConstraintChangeSuggestion(
+            table_name="t", new_constraints=(_fk(d, name=""),)
+        ),
+        (ChangePointFallback.SUPPLY_FIELD,),
+        "give the foreign key a name",
+    ),
+    (
+        "constraint-enforced",
+        "suggest_table_constraint_change",
+        lambda d: TableConstraintChangeSuggestion(
+            table_name="t", new_constraints=(_fk(d, not_enforced=False),)
+        ),
+        (ChangePointFallback.OTHER_CLAUSE,),
+        "declare the foreign key NOT ENFORCED",
+    ),
+    (
+        "constraint-missing-table",
+        "suggest_table_constraint_change",
+        lambda d: TableConstraintChangeSuggestion(table_name="", new_constraints=(_fk(d),)),
+        (ChangePointFallback.SUPPLY_FIELD,),
+        "set table_name on the change point",
+    ),
+    (
+        "index-change",
+        "suggest_table_index_change",
+        lambda d: TableIndexChangeSuggestion(
+            table_name="t", new_indexes=(("params", (("name", "i"),)),)
+        ),
+        (ChangePointFallback.REBUILD,),
+        "recreate the table with the columns in CLUSTER BY",
+    ),
+    (
+        "partition-scheme-change",
+        "suggest_partition_scheme_change",
+        lambda d: PartitionSchemeChangeSuggestion(
+            table_name="events",
+            old_partition=BigQueryTablePartitionByClause(d, "DATE(ts)"),
+            new_partition=BigQueryTablePartitionByClause(d, "DATE(created_at)", ["id"]),
+        ),
+        # One prose alternative with two natures: it is a rebuild, and it may
+        # only be taken as an explicitly authorised plan.
+        (ChangePointFallback.REBUILD, ChangePointFallback.AUTHORISED_PLAN),
+        "recreate the table with the new partitioning as a separate, explicitly authorized plan",
+    ),
+)
+
+
+class TestRefusalVocabulary:
+    """``alternatives`` names a mechanism kind; the reason still spells it out.
+
+    The kinds are ``ChangePointFallback`` members, so the declared vocabulary is
+    the enum and the historical string still compares equal underneath. Both
+    halves are asserted: the member a caller switches on, and the wording that
+    left the field.
+    """
+
+    @pytest.mark.parametrize(
+        "method,factory,expected,prose",
+        [case[1:] for case in _REFUSALS],
+        ids=[case[0] for case in _REFUSALS],
+    )
+    def test_a_refusal_names_typed_fallbacks_and_keeps_their_prose(
+        self, dialect, method, factory, expected, prose
+    ):
+        point = factory(dialect)
+        answer = getattr(dialect, method)(point)
+
+        assert answer.state == "unaddressable"
+        assert answer.alternatives == expected
+        assert all(isinstance(kind, ChangePointFallback) for kind in answer.alternatives)
+        assert prose in answer.reason
+
+        # The core consumer copies the kinds across, so an operator-facing
+        # caller reads the same closed vocabulary.
+        entry = resolve_point(point, dialect)
+        assert entry.state == "unsupported"
+        assert entry.alternatives == expected
+        assert entry.reason == answer.reason

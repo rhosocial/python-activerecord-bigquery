@@ -31,10 +31,12 @@ view is not assumed writable at all.
 
 Every answer reports, for each of the six request facts, whether the plan
 honours it, and a refusal additionally names the mechanisms this dialect does
-offer. A property is honoured only when the plan is actually built from it; a
-key that the plan does not read back by is reported as not honoured with the
-reason, so an answer is never silently substituted for the one the caller asked
-for.
+offer -- by their ``DMLReturningFallback`` kind, since what the renderer spells
+for each kind is the renderer's business; the wording that says how to use the
+kind stays in ``reason``. A property is honoured only when the plan is actually
+built from it; a key that the plan does not read back by is reported as not
+honoured with the reason, so an answer is never silently substituted for the
+one the caller asked for.
 
 As a suggestion, this module answers policy only: it renders no SQL and reads
 no database. The class satisfies the core ``DMLReturningSuggestionSupport``
@@ -48,6 +50,7 @@ from typing import Dict, Iterable, Optional, Tuple
 from rhosocial.activerecord.backend.suggestion.definitions import (
     BatchKeyLayout,
     DMLOperation,
+    DMLReturningFallback,
     DMLReturningRequest,
     DMLReturningSuggestion,
     FollowUpKeySource,
@@ -149,8 +152,12 @@ def _view_refusal() -> DMLReturningSuggestion:
     """A view is read-only, so every request fact about the write is refused."""
     return replace(
         _NOT_WRITABLE,
-        reason="a view is read-only; no DML statement can return a written row",
-        alternatives=("write the view's base table instead",),
+        reason=(
+            "a view is read-only; no DML statement can return a written row, so the "
+            "write has to go through a writable object - WRITABLE_OBJECT: write the "
+            "view's base table instead"
+        ),
+        alternatives=(DMLReturningFallback.WRITABLE_OBJECT,),
         property_reports=_reports(
             ("object_kind", "operation"),
             {
@@ -174,19 +181,20 @@ def _no_return(request: DMLReturningRequest) -> DMLReturningSuggestion:
             "the primary key is not a single database-generated integer and no caller "
             "key was supplied, so the new row cannot be identified"
         )
-    alternatives = [
-        "supply the caller key so the inserted row can be read back",
-        "declare a natural key",
-    ]
+    # The route is one kind -- a key the read-back plan can use -- spelled out in
+    # the reason, because the wording differs per key fact and the conditional
+    # clause below still has to say what it is.
+    supply = "supply the caller key so the inserted row can be read back, declare a natural key"
     if not _has_single_generated_integer_key(request.primary_key):
-        alternatives.append("declare a single INTEGER database-generated primary key")
+        supply += ", or declare a single INTEGER database-generated primary key"
     return replace(
         _NO_RETURN,
         reason=(
             "the insert has no usable key: BigQuery does not generate INT64 keys, and "
-            "no caller key or natural key was supplied"
+            "no caller key or natural key was supplied, so the read-back route needs "
+            "a key - SUPPLY_KEY: " + supply
         ),
-        alternatives=tuple(alternatives),
+        alternatives=(DMLReturningFallback.SUPPLY_KEY,),
         property_reports=_reports(
             ("object_kind", "operation"),
             _key_reasons(
