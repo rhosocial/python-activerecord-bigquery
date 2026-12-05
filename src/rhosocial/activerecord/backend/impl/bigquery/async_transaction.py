@@ -28,7 +28,7 @@ class AsyncBigQueryTransactionManager:
         if level is None:
             return
         dialect = self.connection.dialect
-        if not dialect.supports_isolation_level(level):
+        if level not in dialect.supported_isolation_levels():
             raise UnsupportedIsolationLevelError(
                 getattr(level, "name", str(level)),
                 getattr(dialect, "name", type(dialect).__name__),
