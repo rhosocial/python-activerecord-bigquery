@@ -20,9 +20,17 @@ class TestBigQueryBatchLimits:
         """The answer carries GoogleSQL's 10,000-parameter cap and no row cap."""
         limits = dialect.suggest_batch_limits()
 
-        assert limits == BatchLimitsSuggestion(max_parameters=10000)
+        assert limits == BatchLimitsSuggestion(
+            max_parameters=10000, max_sql_length=1024 * 1024
+        )
         assert limits.max_rows is None
         assert limits.default_rows is None
+
+    def test_the_rendered_length_is_the_documented_character_count(self, dialect):
+        """"Maximum SQL query character length", 1,024k with the quota page's
+        k=1024 -- a count of characters, so the execution boundary can warn
+        against it where no row cap could be derived."""
+        assert dialect.suggest_batch_limits().max_sql_length == 1024 * 1024
 
     def test_the_suggestion_satisfies_the_support_protocol(self, dialect):
         assert isinstance(dialect, BatchLimitsSuggestionSupport)
