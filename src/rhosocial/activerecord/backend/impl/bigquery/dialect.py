@@ -120,6 +120,7 @@ from .suggestion import (
     BigQueryBatchLimitsSuggestionMixin,
     BigQueryDMLReturningSuggestionMixin,
     BigQueryGeneratedKeySuggestionMixin,
+    BigQueryPartitionPruningSuggestionMixin,
 )
 
 
@@ -152,6 +153,10 @@ class BigQueryDialect(
     BigQueryPartitionTableAlterSuggestionMixin,
     BigQueryPartitionSplitSuggestionMixin,
     BigQueryPartitionMergeSuggestionMixin,
+    # Partition pruning: the advisory half of the same layout. It answers
+    # from declaration facts alone (no EXPLAIN, no statistics, no values),
+    # and it overrides no core member, so it sits here for grouping alone.
+    BigQueryPartitionPruningSuggestionMixin,
     # Migration change points (the four minimal suggestion protocols). Plain
     # classes, so they intercept no __init__; the two actionable ones reuse
     # existing core statements and this backend's partition nodes, and the two

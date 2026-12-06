@@ -21,6 +21,7 @@ from .data_type_suggestion import BigQueryDataTypeSuggestionMixin
 from .dml_returning_suggestion import BigQueryDMLReturningSuggestionMixin
 from .function_suggestion import BigQueryFunctionSuggestionMixin
 from .generated_key_suggestion import BigQueryGeneratedKeySuggestionMixin
+from .partition_pruning_suggestion import BigQueryPartitionPruningSuggestionMixin
 from .partition_suggestions import (
     BigQueryPartitionAddSuggestionMixin,
     BigQueryPartitionBuildSuggestionMixin,
@@ -61,4 +62,5 @@ __all__ = [
     "BigQueryPartitionTableAlterSuggestionMixin",
     "BigQueryPartitionSplitSuggestionMixin",
     "BigQueryPartitionMergeSuggestionMixin",
+    "BigQueryPartitionPruningSuggestionMixin",
 ]
