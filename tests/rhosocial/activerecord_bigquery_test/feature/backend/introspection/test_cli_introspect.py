@@ -252,6 +252,7 @@ def test_every_subcommand_is_registered():
         "named-procedure-graph",
         "named-migration",
         "named-connection",
+        "partition",
         "tables",
         "views",
         "routines",

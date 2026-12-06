@@ -33,6 +33,7 @@ SQL_COMMANDS = [
     "named-procedure-graph",
     "named-migration",
     "named-connection",
+    "partition",
 ]
 
 
@@ -79,13 +80,14 @@ def test_command_names_match_the_parser_choices():
 
 def test_the_registry_lists_the_sql_commands_and_every_family():
     assert set(COMMAND_NAMES) == set(SQL_COMMANDS) | {"info"} | set(cli_introspect.INTROSPECT_TYPES)
-    # Eight own commands plus the fifteen families: 23 in all.
-    assert len(COMMAND_NAMES) == 23
+    # Nine own commands plus the fifteen families: 24 in all.
+    assert len(COMMAND_NAMES) == 24
     # The ordering contract: the connection-free report first, the SQL-facing
-    # commands next (status after query), the introspection families afterwards.
+    # commands next (status after query, partition after the named-* ones), the
+    # introspection families afterwards.
     assert COMMAND_NAMES[:3] == ["info", "query", "status"]
-    assert COMMAND_NAMES[1:8] == SQL_COMMANDS
-    assert COMMAND_NAMES[8:] == cli_introspect.INTROSPECT_TYPES
+    assert COMMAND_NAMES[1:9] == SQL_COMMANDS
+    assert COMMAND_NAMES[9:] == cli_introspect.INTROSPECT_TYPES
 
 
 def test_get_handler_routes_the_sql_commands():

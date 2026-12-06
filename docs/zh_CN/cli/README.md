@@ -8,9 +8,9 @@ python -m rhosocial.activerecord.backend.impl.bigquery
 
 其 `info` 子命令报告方言的能力面，`query` 执行 SQL，`status` 报告项目的客户端配置、
 近期作业聚合、逻辑存储与 dataset，五个 `named-*` 命令以 Python 限定名执行表达式、过程、
-过程图与迁移，十五个内省族从 `INFORMATION_SCHEMA` 回答元数据问题（三个数据族则来自
-按量计费的扫描）。内省族是**顶层子命令**——写成 `tables`，而不是 `introspect tables`——
-因为现有使用者就是直接这么写的。
+过程图与迁移，`partition` 命令组规划并应用八个分区生命周期意图，十五个内省族从
+`INFORMATION_SCHEMA` 回答元数据问题（三个数据族则来自按量计费的扫描）。内省族是**顶层子命令**——
+写成 `tables`，而不是 `introspect tables`——因为现有使用者就是直接这么写的。
 
 ## 连接参数
 
@@ -74,6 +74,11 @@ python -m rhosocial.activerecord.backend.impl.bigquery named-migration \
 # 管理命名连接
 python -m rhosocial.activerecord.backend.impl.bigquery named-connection \
   --list myapp.connections
+
+# 规划分区表（只渲染，不连接）
+python -m rhosocial.activerecord.backend.impl.bigquery partition build \
+  --strategy RANGE --table events --definition "DATE(ts)" \
+  --cluster-key tenant --dry-run --project my-project
 ```
 
 ## `query`
@@ -110,6 +115,23 @@ python -m rhosocial.activerecord.backend.impl.bigquery named-connection \
 
 `named-connection` 列出、展示或解析命名连接：`--list <module>`、
 `--show <qualified-name>`、`--describe <qualified-name>`。它自身不需要连接。
+
+## `partition`
+
+`partition` 规划八个分区生命周期意图中的一个，并在动手之前先打印计划。每个意图都接受
+`--strategy WORD`（必填）、`--table NAME` 与 `--dry-run`；六个破坏性意图（`drop`、
+`split`、`merge`、`retention`、`table_alter`、`table_drop`）还接受 `--yes`，
+非交互运行缺少它即拒绝执行。
+
+BigQuery 只在建表时声明一次分区，因此这里只有两个意图有机制：`build` 渲染表级
+`PARTITION BY` / `CLUSTER BY` 子句（分区表达式来自 `--definition`，聚簇列来自
+`--cluster-key`），`table_drop` 渲染 `DROP TABLE`——删表是移除分区声明的唯一途径。
+其余六个报告拒绝及其替代机制（add/drop 用谓词 DML、retention 用分区过期表选项、
+`table_alter` 用重建、split/merge 用分表或 `CREATE OR REPLACE TABLE`），
+而不是由 CLI 预先筛掉。
+
+`--dry-run` 只渲染、不写入，因此也不连接：计划仅凭方言读出。实际运行开一次连接，
+退出时关闭。这里不调用 `introspect_and_adapt()`，因为该后端不从服务器适配任何方言事实。
 
 ## 类型与输出
 

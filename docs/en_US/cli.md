@@ -10,14 +10,16 @@ python -m rhosocial.activerecord.backend.impl.bigquery --help
 
 Subcommands: `info`, `query`, `status`, the five `named-*` commands
 (`named-expression`, `named-procedure`, `named-procedure-graph`,
-`named-migration`, `named-connection`), and fifteen **top-level**
-introspection families: `tables`, `views`, `routines`, `columns`, `datasets`,
-`database`, `partitions`, `unused-indexes`, `table-stats`, `runtime`,
-`index-stats`, `dependencies`, `column-profiles`, `value-samples`,
-`join-coverage`. `info` is the only one that connects to nothing; `query`,
-`status` and the four statement-running `named-*` commands use a live project,
-`named-connection` manages configuration instead, and each introspection name
-is a question defined in the package's `cli/introspect.py`.
+`named-migration`, `named-connection`), the `partition` group (eight
+lifecycle intents, planned and reported before anything runs), and fifteen
+**top-level** introspection families: `tables`, `views`, `routines`,
+`columns`, `datasets`, `database`, `partitions`, `unused-indexes`,
+`table-stats`, `runtime`, `index-stats`, `dependencies`, `column-profiles`,
+`value-samples`, `join-coverage`. `info` is the only one that connects to
+nothing; `query`, `status` and the four statement-running `named-*` commands
+use a live project, `named-connection` manages configuration instead, a
+`partition --dry-run` renders from the dialect alone, and each introspection
+name is a question defined in the package's `cli/introspect.py`.
 There is no wrapping `introspect` command: the families are spelled directly.
 
 ## `info`: no database needed

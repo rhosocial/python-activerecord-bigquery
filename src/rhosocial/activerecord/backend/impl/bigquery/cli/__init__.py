@@ -3,13 +3,16 @@
 
 The package's shape follows the other backends' small CLIs: ``__main__.py``
 parses, this module registers and routes, and each subcommand module owns
-its parser and its handler. There are four kinds of subcommand:
+its parser and its handler. There are five kinds of subcommand:
 
 * ``info``, which connects to nothing;
 * ``query`` and the five ``named-*`` commands, whose SQL-facing side is
   shared with the other backends and whose adapter lives here;
 * ``status``, which connects and reports the families BigQuery can answer
   (client settings, recent job aggregates, logical storage, datasets);
+* ``partition``, which plans and applies the eight partition lifecycle
+  intents from the backend's own suggestions, reporting the plan before
+  anything runs;
 * the fifteen introspection families, which are top-level subcommands
   rather than one ``introspect`` command with a type argument -- the names
   predate any grouping and existing callers spell them directly. They all
@@ -30,6 +33,7 @@ from .introspect import INTROSPECT_TYPES as _INTROSPECT_COMMAND_NAMES  # noqa: E
 _COMMAND_MODULES = {
     "query": ".query",
     "status": ".status",
+    "partition": ".partition",
     "named-expression": ".named_expression",
     "named-procedure": ".named_procedure",
     "named-procedure-graph": ".named_procedure_graph",
@@ -38,8 +42,8 @@ _COMMAND_MODULES = {
 }
 
 #: All subcommands this package defines, in the order ``--help`` should read
-#: them: the connection-free report, the SQL-facing commands, the status
-#: report, then the introspection families.
+#: them: the connection-free report, the SQL-facing commands, the partition
+#: lifecycle group, then the introspection families.
 COMMAND_NAMES = [
     "info",
     "query",
@@ -49,6 +53,7 @@ COMMAND_NAMES = [
     "named-procedure-graph",
     "named-migration",
     "named-connection",
+    "partition",
 ] + list(_INTROSPECT_COMMAND_NAMES)
 
 
@@ -65,12 +70,14 @@ def register_commands(subparsers):
     from .named_migration import create_parser as named_migration_parser
     from .named_procedure import create_parser as named_procedure_parser
     from .named_procedure_graph import create_parser as named_procedure_graph_parser
+    from .partition import create_parser as partition_parser
     from .query import create_parser as query_parser
     from .status import create_parser as status_parser
 
     info_parser(subparsers)
     query_parser(subparsers)
     status_parser(subparsers)
+    partition_parser(subparsers)
     named_expression_parser(subparsers)
     named_procedure_parser(subparsers)
     named_procedure_graph_parser(subparsers)

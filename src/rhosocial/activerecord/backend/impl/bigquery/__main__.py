@@ -13,6 +13,9 @@ The commands fall into four groups:
   ``named-migration``, ``named-connection``);
 * ``status`` reports the families BigQuery can answer about a project:
   client settings, recent job aggregates, logical storage and datasets;
+* ``partition`` plans and applies the eight partition lifecycle intents
+  (``build`` / ``add`` / ``drop`` / ``split`` / ``merge`` / ``retention`` /
+  ``table_alter`` / ``table_drop``), reporting the plan before it runs;
 * fifteen introspection families are **top-level** subcommands, not a type
   argument of one ``introspect`` command: ``tables``, ``views``, ``routines``,
   ``columns``, ``datasets``, ``database``, ``partitions``, ``unused-indexes``,

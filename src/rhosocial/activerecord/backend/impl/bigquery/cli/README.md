@@ -83,6 +83,46 @@ either view), cited to their vendor pages in
 `introspection/status_introspector.py`, and have **not** been run against a live
 project.
 
+## Beyond introspection: `partition`
+
+The package also has a `partition` subcommand, which plans one of the eight
+partition lifecycle intents against the backend's own suggestions and prints
+the plan before anything runs. Every intent takes `--strategy WORD`
+(required), `--table NAME`, `--dry-run` and the connection flags; the six
+destructive ones additionally take `--yes`, without which a non-interactive
+run refuses.
+
+BigQuery declares partitioning once, at CREATE time, so only two intents have
+a mechanism here:
+
+| Intent | Answer |
+| :--- | :--- |
+| `build` | The table-level `PARTITION BY` / `CLUSTER BY` clause, from `--definition` (the partition expression, e.g. `DATE(ts)` or `RANGE_BUCKET(...)`) and `--cluster-key` (the clustering columns). |
+| `table_drop` | `DROP TABLE` — dropping the table is the only way to remove the partitioning declaration. |
+
+The other six (`add`, `drop`, `split`, `merge`, `retention`, `table_alter`)
+report the refusal with the alternatives BigQuery does offer — predicate DML
+for add/drop, the partition-expiration table option for retention, a rebuild
+for `table_alter`, separate tables / `CREATE OR REPLACE TABLE` for
+split/merge — rather than being screened out by the CLI.
+
+A `--dry-run` renders and writes nothing, so it connects to nothing: the plan
+is read from the dialect alone. A live run opens the connection once and
+closes it on the way out. `introspect_and_adapt()` is not consulted: this
+backend adapts no dialect fact from a server, so the capability switches the
+plan reads are declared ones.
+
+```bash
+# Plan a partitioned table: renders, writes nothing, opens no connection
+python -m rhosocial.activerecord.backend.impl.bigquery partition build \
+  --strategy RANGE --table events --definition "DATE(ts)" \
+  --cluster-key tenant --dry-run --project my-project --dataset my_dataset
+
+# An intent BigQuery has no mechanism for reports the refusal
+python -m rhosocial.activerecord.backend.impl.bigquery partition drop \
+  --strategy RANGE --table events --name p0 --project my-project --dataset my_dataset
+```
+
 ## Notes
 
 *   **Read-only.** The introspection commands never write. They do not create, drop, or

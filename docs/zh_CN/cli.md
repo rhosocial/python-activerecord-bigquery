@@ -9,11 +9,12 @@ python -m rhosocial.activerecord.backend.impl.bigquery --help
 
 子命令：`info`、`query`、`status`、五个 `named-*` 命令（`named-expression`、
 `named-procedure`、`named-procedure-graph`、`named-migration`、
-`named-connection`），以及十五个**顶层**内省族：`tables`、`views`、`routines`、
-`columns`、`datasets`、`database`、`partitions`、`unused-indexes`、`table-stats`、
-`runtime`、`index-stats`、`dependencies`、`column-profiles`、`value-samples`、
-`join-coverage`。其中 `info` 是唯一不连接任何服务的命令；`query`、`status` 与四个会执行语句的
-`named-*` 命令使用真实项目，`named-connection` 则只管理配置，其余名称都是定义在包内
+`named-connection`）、`partition` 命令组（八个分区生命周期意图，先出计划再动手），
+以及十五个**顶层**内省族：`tables`、`views`、`routines`、`columns`、`datasets`、
+`database`、`partitions`、`unused-indexes`、`table-stats`、`runtime`、`index-stats`、
+`dependencies`、`column-profiles`、`value-samples`、`join-coverage`。其中 `info`
+是唯一不连接任何服务的命令；`query`、`status` 与四个会执行语句的 `named-*` 命令使用真实项目，
+`named-connection` 则只管理配置，`partition --dry-run` 仅凭方言渲染计划，其余名称都是定义在包内
 `cli/introspect.py` 里的内省问题。没有包裹一层的 `introspect` 命令：各族直接拼写。
 
 ## `info`：不需要数据库

@@ -9,7 +9,8 @@ python -m rhosocial.activerecord.backend.impl.bigquery
 Its `info` subcommand reports the dialect's capability surface, `query` runs
 SQL, `status` reports the project's client settings, recent job aggregates,
 logical storage and datasets, the five `named-*` commands execute Python-named
-expressions, procedures, procedure graphs and migrations, and fifteen
+expressions, procedures, procedure graphs and migrations, `partition` plans
+and applies the eight partition lifecycle intents, and fifteen
 introspection families answer metadata questions from `INFORMATION_SCHEMA`
 (or, for the three data families, from a billed scan). The introspection
 families are **top-level subcommands** -- `tables`, not `introspect tables` --
@@ -79,6 +80,11 @@ python -m rhosocial.activerecord.backend.impl.bigquery named-migration \
 # Manage named connections
 python -m rhosocial.activerecord.backend.impl.bigquery named-connection \
   --list myapp.connections
+
+# Plan a partitioned table (render only, no connection)
+python -m rhosocial.activerecord.backend.impl.bigquery partition build \
+  --strategy RANGE --table events --definition "DATE(ts)" \
+  --cluster-key tenant --dry-run --project my-project
 ```
 
 ## `query`
@@ -125,6 +131,30 @@ against a feature level other than the backend's configured one (e.g.
 `named-connection` lists, shows or resolves a named connection:
 `--list <module>`, `--show <qualified-name>`, `--describe <qualified-name>`.
 It needs no connection of its own.
+
+## `partition`
+
+`partition` plans one of the eight partition lifecycle intents and prints the
+plan before anything runs. Every intent takes `--strategy WORD` (required),
+`--table NAME` and `--dry-run`; the six destructive intents (`drop`, `split`,
+`merge`, `retention`, `table_alter`, `table_drop`) also take `--yes`, without
+which a non-interactive run refuses.
+
+BigQuery declares partitioning once, at CREATE time, so only two intents have
+a mechanism here: `build` renders the table-level `PARTITION BY` /
+`CLUSTER BY` clause (from `--definition`, the partition expression, and
+`--cluster-key`, the clustering columns), and `table_drop` renders
+`DROP TABLE` -- dropping the table is the only way to remove the declaration.
+The other six report the refusal with the alternatives BigQuery does offer
+(predicate DML for add/drop, the partition-expiration table option for
+retention, a rebuild for `table_alter`, separate tables or
+`CREATE OR REPLACE TABLE` for split/merge) rather than being screened out by
+the CLI.
+
+A `--dry-run` renders and writes nothing, so it connects to nothing: the plan
+is read from the dialect alone. A live run opens the connection once and
+closes it on the way out. `introspect_and_adapt()` is not consulted, because
+this backend adapts no dialect fact from a server.
 
 ## Types and output
 

@@ -40,11 +40,14 @@ ENV_CREDENTIALS_JSON = "BIGQUERY_CREDENTIALS_JSON"
 ENV_API_ENDPOINT = "BIGQUERY_API_ENDPOINT"
 
 
-def add_connection_args(parser):
+def add_connection_args(parser, *, async_flag: bool = True):
     """Add the BigQuery connection arguments to a subcommand parser.
 
     Args:
         parser: The ``argparse`` parser the arguments are added to.
+        async_flag: Whether to offer the ``--async`` / ``--use-async`` pair.
+            A command whose handler has no asynchronous variant passes
+            ``False`` rather than advertising a spelling that cannot run.
     """
     parser.add_argument(
         "--project",
@@ -90,16 +93,17 @@ def add_connection_args(parser):
             "for the emulator (env: BIGQUERY_API_ENDPOINT)"
         ),
     )
-    parser.add_argument(
-        "--async",
-        "--use-async",
-        action="store_true",
-        dest="is_async",
-        help=(
-            "Use the asynchronous backend and introspector. --use-async is "
-            "the historical spelling of the same flag."
-        ),
-    )
+    if async_flag:
+        parser.add_argument(
+            "--async",
+            "--use-async",
+            action="store_true",
+            dest="is_async",
+            help=(
+                "Use the asynchronous backend and introspector. --use-async is "
+                "the historical spelling of the same flag."
+            ),
+        )
     parser.add_argument(
         "--named-connection",
         dest="named_connection",
