@@ -195,15 +195,24 @@ def test_each_intent_takes_the_connection_flags(intent):
     assert args.api_endpoint == "http://localhost:9050"
 
 
-def test_the_async_pair_is_not_offered():
-    """The shared group has no asynchronous handler, so neither does this.
+def test_the_async_pair_is_offered_and_carried():
+    """The awaited path runs: core builds an async context for it.
 
-    ``add_connection_args`` offers the ``--async`` pair by default and this
-    parser opts out: advertising a spelling whose run cannot finish would be
-    worse than not offering it.
+    ``add_connection_args`` offers the ``--async`` pair by default, and the
+    invocation hands the shared group the flag with it -- a stand-in without
+    it would give the awaited path a *synchronous* ``apply_change`` to await,
+    which fails at the first write rather than at the plan.
     """
-    with pytest.raises(SystemExit):
-        _parser().parse_args(["partition", "build", "--strategy", "RANGE", "--async"])
+    args = _parser().parse_args(["partition", "build", "--strategy", "RANGE", "--async"])
+    assert args.is_async is True
+
+
+def test_output_choice_is_offered_on_every_intent():
+    # Core's shared handler prints one JSON payload when asked; without the
+    # flag here the spelling is an argparse error before a plan is made.
+    for intent in INTENTS:
+        parsed = _parser().parse_args(["partition", intent, "--strategy", "RANGE", "-o", "json"])
+        assert parsed.output == "json"
 
 
 def test_build_carries_the_declaration_words():

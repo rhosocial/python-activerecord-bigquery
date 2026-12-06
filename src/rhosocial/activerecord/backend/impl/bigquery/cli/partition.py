@@ -37,10 +37,12 @@ parsed into ``intent`` rather than into ``command``, because this CLI's top
 level already owns ``command`` to dispatch the subcommand and the intent
 overwriting it would send ``get_handler`` the intent's name instead of
 ``partition``; the shared group's place for the intent is restored where the
-invocation is handed to it. And the ``--async`` pair is not offered: the
-shared group's asynchronous handler is unfinished -- it awaits a synchronous
-context's return -- so a spelling that cannot run is left out rather than
-advertised.
+invocation is handed to it. The ``--async`` pair is offered like the other
+connection flags: the shared group's asynchronous handler used to await a
+*synchronous* context's return and die at the first write, so the spelling
+was left out rather than advertised; core now builds an asynchronous context
+for that path, and this module hands it the asynchronous backend the same way
+it hands the synchronous one.
 
 Nothing here is adapted from a server, either: ``introspect_and_adapt()``
 adjusts no dialect fact on this backend, so the capability switches the plan
@@ -50,16 +52,26 @@ out.
 """
 
 import argparse
+import asyncio
 import sys
 from typing import Any, Dict, NamedTuple, Tuple
 
 from rhosocial.activerecord.backend.errors import ConnectionError, QueryError
-from rhosocial.activerecord.cli.commands.partition import INTENTS, SYNC_HANDLERS, build_request
+from rhosocial.activerecord.cli.commands.partition import (
+    ASYNC_HANDLERS,
+    INTENTS,
+    SYNC_HANDLERS,
+    build_request,
+)
 from rhosocial.activerecord.cli.errors import CLIError
 
+from rhosocial.activerecord.backend.impl.bigquery.backend.async_backend import (
+    AsyncBigQueryBackend,
+)
 from rhosocial.activerecord.backend.impl.bigquery.backend.backend import BigQueryBackend
 
 from .connection import add_connection_args, resolve_connection_config_from_args
+from .output import OUTPUT_CHOICES
 
 #: The intents whose execution changes partitioning that already exists.
 #: These are the ones the ``--yes`` gate applies to -- core's split, not a
@@ -296,8 +308,16 @@ change live partitioning has to say so.
 
     def _add_common(intent, name: str) -> None:
         """The words every intent reads, whatever the verb."""
-        # No async pair: the shared group has no asynchronous handler yet.
-        add_connection_args(intent, async_flag=False)
+        add_connection_args(intent)
+        intent.add_argument(
+            "-o",
+            "--output",
+            choices=OUTPUT_CHOICES,
+            default="table",
+            help="Output format. The plan is a report rather than a record table, "
+            'so "json" carries the same content structured and every other choice '
+            "prints it as text",
+        )
         intent.add_argument(
             "--strategy",
             required=True,
@@ -348,6 +368,10 @@ def handle(args):
         sys.exit(1)
 
     config = resolve_connection_config_from_args(args)
+
+    if getattr(args, "is_async", False):
+        asyncio.run(_handle_partition_async(args, AsyncBigQueryBackend(connection_config=config)))
+        return
     backend = BigQueryBackend(connection_config=config)
     _handle_partition(args, backend)
 
@@ -387,12 +411,17 @@ class _Invocation:
     exactly as the caller spelled it, and the shared group asks for it there.
     """
 
-    def __init__(self, args, backend):
+    def __init__(self, args, backend, is_async: bool = False):
         values = {**vars(args), "command": args.intent}
         if values.get("dry_run"):
             values["yes"] = True
         self.args = argparse.Namespace(**values)
         self.model = _BackendStandin(backend)
+        # The shared group builds the schema-change context from this flag: a
+        # stand-in without it hands the awaited path a *synchronous*
+        # ``apply_change`` to await, which fails at the first write rather than
+        # at the plan.
+        self.is_async = is_async
 
 
 def _handle_partition(args, backend: BigQueryBackend):
@@ -425,6 +454,28 @@ def _handle_partition(args, backend: BigQueryBackend):
     finally:
         if not args.dry_run and getattr(backend, "_client", None):
             backend.disconnect()
+
+
+async def _handle_partition_async(args, backend: AsyncBigQueryBackend):
+    """The async twin: same handover, awaited."""
+    invocation = _Invocation(args, backend, is_async=True)
+    try:
+        build_request(invocation.args)
+        if not args.dry_run:
+            await backend.connect()
+        await ASYNC_HANDLERS["partition"](invocation)
+    except (ConnectionError, QueryError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    except CLIError as exc:
+        print(f"Error: {exc.message}", file=sys.stderr)
+        sys.exit(exc.exit_code)
+    except Exception as exc:  # the CLI reports the failure; it does not recover
+        print(f"Error during partition {args.intent}: {exc}", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        if not args.dry_run and getattr(backend, "_client", None):
+            await backend.disconnect()
 
 
 __all__ = ["create_parser", "handle"]
