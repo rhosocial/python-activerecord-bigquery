@@ -121,17 +121,47 @@ python -m rhosocial.activerecord.backend.impl.bigquery partition build \
 `partition` 规划八个分区生命周期意图中的一个，并在动手之前先打印计划。每个意图都接受
 `--strategy WORD`（必填）、`--table NAME` 与 `--dry-run`；六个破坏性意图（`drop`、
 `split`、`merge`、`retention`、`table_alter`、`table_drop`）还接受 `--yes`，
-非交互运行缺少它即拒绝执行。
+非交互运行缺少它即拒绝执行。动词表、参数、报告词汇与 JSON 载荷属于核心命令组，见核心库的
+[命令行 partition 组参考](https://github.com/Rhosocial/python-activerecord/blob/main/docs/zh_CN/cli/partition.md)；
+本页只讲 BigQuery 给出的答案。
 
-BigQuery 只在建表时声明一次分区，因此这里只有两个意图有机制：`build` 渲染表级
-`PARTITION BY` / `CLUSTER BY` 子句（分区表达式来自 `--definition`，聚簇列来自
-`--cluster-key`），`table_drop` 渲染 `DROP TABLE`——删表是移除分区声明的唯一途径。
-其余六个报告拒绝及其替代机制（add/drop 用谓词 DML、retention 用分区过期表选项、
-`table_alter` 用重建、split/merge 用分表或 `CREATE OR REPLACE TABLE`），
-而不是由 CLI 预先筛掉。
+BigQuery 只在建表时声明一次分区，且其分区能力是声明的、不受版本门禁，因此本命令组在此
+以 `capability=native` 作答。
 
-`--dry-run` 只渲染、不写入，因此也不连接：计划仅凭方言读出。实际运行开一次连接，
-退出时关闭。这里不调用 `introspect_and_adapt()`，因为该后端不从服务器适配任何方言事实。
+```bash
+# 渲染表级 PARTITION BY / CLUSTER BY 子句，不写库
+python -m rhosocial.activerecord.backend.impl.bigquery partition build \
+  --strategy RANGE --table events \
+  --definition "DATE(ts)" --cluster-key tenant --dry-run
+
+# 删除整张表——移除分区声明的唯一途径
+python -m rhosocial.activerecord.backend.impl.bigquery partition table_drop \
+  --strategy RANGE --table events --yes
+```
+
+#### BigQuery 逐动词给出的答案
+
+| 动词 | BigQuery 的答案 |
+|------|-----------------|
+| `build` | 建表时的表级 `PARTITION BY` / `CLUSTER BY` 子句 |
+| `table_drop` | `DROP TABLE`——删表是移除分区声明的唯一途径 |
+| `add` | 拒绝：BigQuery 没有 `ADD PARTITION` 语句，分区只有在行落入其中时才存在。拒绝信息给出的备选是 DML——插入那些行，分区即隐式创建 |
+| `drop` | 拒绝：BigQuery 没有 `DROP PARTITION` 语句。备选是 DML——删除该分区持有的行 |
+| `retention` | 拒绝：BigQuery 没有分区级保留 DDL。备选是分区过期表选项——在表上设置 `partition_expiration_days` |
+| `table_alter` | 拒绝：不能就地更改表的分区。备选是重建——用新的分区重建表 |
+| `split` | 拒绝：BigQuery 没有 `SPLIT PARTITION` 语句。备选是把源行按区间写入不同的表 |
+| `merge` | 拒绝：BigQuery 没有 `MERGE PARTITIONS` 语句。备选是用 `CREATE OR REPLACE TABLE` 把行重写进一个分区 |
+
+#### BigQuery 特有的词
+
+- `--definition` 携带分区表达式（`DATE(ts)`、`RANGE_BUCKET(...)`），`--cluster-key`
+  携带聚簇列：在 BigQuery 上它们是该子句的两个独立参数，因此别的引擎都会读的分区键列
+  表 `--key` 在这里**刻意不读**，子句由定义构造，而不是由 `--strategy` 词构造。
+- 只给聚簇列而不给分区表达式的 build 也是有效答案；此时报告会说明分区这一属性未被认可。
+- 引擎可以用 `table_name$partition_id` 装饰器寻址一个分区，但它不是本命令组的动词：
+  本命令组只在表层作答。
+- `--dry-run` 只渲染、不写入，因此也不连接：计划仅凭方言读出。实际运行开一次连接，
+  退出时关闭。这里不调用 `introspect_and_adapt()`，因为该后端不从服务器适配任何方言事实。
 
 ## 类型与输出
 

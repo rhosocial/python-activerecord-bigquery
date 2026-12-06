@@ -138,23 +138,56 @@ It needs no connection of its own.
 plan before anything runs. Every intent takes `--strategy WORD` (required),
 `--table NAME` and `--dry-run`; the six destructive intents (`drop`, `split`,
 `merge`, `retention`, `table_alter`, `table_drop`) also take `--yes`, without
-which a non-interactive run refuses.
+which a non-interactive run refuses. The verbs, the flags, the report
+vocabulary and the JSON payload belong to the core group and are documented in
+the [core CLI reference for the partition group](https://github.com/Rhosocial/python-activerecord/blob/main/docs/en_US/cli/partition.md);
+this page covers only what BigQuery answers.
 
-BigQuery declares partitioning once, at CREATE time, so only two intents have
-a mechanism here: `build` renders the table-level `PARTITION BY` /
-`CLUSTER BY` clause (from `--definition`, the partition expression, and
-`--cluster-key`, the clustering columns), and `table_drop` renders
-`DROP TABLE` -- dropping the table is the only way to remove the declaration.
-The other six report the refusal with the alternatives BigQuery does offer
-(predicate DML for add/drop, the partition-expiration table option for
-retention, a rebuild for `table_alter`, separate tables or
-`CREATE OR REPLACE TABLE` for split/merge) rather than being screened out by
-the CLI.
+BigQuery declares partitioning once, at CREATE time, and its partitioning
+capability is declared rather than version-gated, so the group answers
+`capability=native` here.
 
-A `--dry-run` renders and writes nothing, so it connects to nothing: the plan
-is read from the dialect alone. A live run opens the connection once and
-closes it on the way out. `introspect_and_adapt()` is not consulted, because
-this backend adapts no dialect fact from a server.
+```bash
+# Render the table-level PARTITION BY / CLUSTER BY clause, writing nothing
+python -m rhosocial.activerecord.backend.impl.bigquery partition build \
+  --strategy RANGE --table events \
+  --definition "DATE(ts)" --cluster-key tenant --dry-run
+
+# Drop the whole table -- the only way to remove the declaration
+python -m rhosocial.activerecord.backend.impl.bigquery partition table_drop \
+  --strategy RANGE --table events --yes
+```
+
+#### What BigQuery answers, verb by verb
+
+| Verb | BigQuery's answer |
+|------|-------------------|
+| `build` | The table-level `PARTITION BY` / `CLUSTER BY` clause for CREATE TABLE |
+| `table_drop` | `DROP TABLE` — dropping the table is the only way to remove the declaration |
+| `add` | Refused: BigQuery has no `ADD PARTITION` statement, and a partition exists only once rows land in it. The alternative the refusal names is DML — INSERT the rows, which creates the partition implicitly |
+| `drop` | Refused: BigQuery has no `DROP PARTITION` statement. The alternative is DML — DELETE the rows the partition holds |
+| `retention` | Refused: BigQuery has no partition-level retention DDL. The alternative is the partition-expiration table option — set `partition_expiration_days` on the table |
+| `table_alter` | Refused: a table's partitioning cannot be changed in place. The alternative is a rebuild — recreate the table with the new partitioning |
+| `split` | Refused: BigQuery has no `SPLIT PARTITION` statement. The alternative is writing the source rows into separate tables per range |
+| `merge` | Refused: BigQuery has no `MERGE PARTITIONS` statement. The alternative is rewriting the rows into one partition with `CREATE OR REPLACE TABLE` |
+
+#### BigQuery-specific words to watch
+
+- `--definition` carries the partition expression (`DATE(ts)`,
+  `RANGE_BUCKET(...)`) and `--cluster-key` the clustering columns: on BigQuery
+  these are two separate arguments of the clause, so `--key` — the partition
+  key column list every other engine reads — is deliberately **not** read
+  here, and the clause is built from the definition rather than from the
+  `--strategy` word.
+- A build with clustering only and no partition expression is a valid answer;
+  the report then says the partitioning property was not honoured.
+- The engine can address a partition by the `table_name$partition_id`
+  decorator, but that is not one of the group's verbs: the group answers at
+  the table level only.
+- A `--dry-run` renders and writes nothing, so it connects to nothing: the plan
+  is read from the dialect alone. A live run opens the connection once and
+  closes it on the way out. `introspect_and_adapt()` is not consulted, because
+  this backend adapts no dialect fact from a server.
 
 ## Types and output
 
