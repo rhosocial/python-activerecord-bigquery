@@ -77,9 +77,11 @@ from .mixins import (
     BigQueryPartitionDropSuggestionMixin,
     BigQueryPartitionRetentionSuggestionMixin,
     BigQueryPartitionTableDropSuggestionMixin,
-    BigQueryPartitionTableAlterSuggestionMixin,
+    BigQueryPartitionRemovePartitioningSuggestionMixin,
     BigQueryPartitionSplitSuggestionMixin,
     BigQueryPartitionMergeSuggestionMixin,
+    BigQueryCreateTableSuggestionMixin,
+    BigQueryDropTableSuggestionMixin,
     BigQueryDQLMixin,
     BigQuerySchemaMixin,
     BigQueryNamespaceMixin,
@@ -149,9 +151,11 @@ class BigQueryDialect(
     BigQueryPartitionDropSuggestionMixin,
     BigQueryPartitionRetentionSuggestionMixin,
     BigQueryPartitionTableDropSuggestionMixin,
-    BigQueryPartitionTableAlterSuggestionMixin,
+    BigQueryPartitionRemovePartitioningSuggestionMixin,
     BigQueryPartitionSplitSuggestionMixin,
     BigQueryPartitionMergeSuggestionMixin,
+    BigQueryCreateTableSuggestionMixin,
+    BigQueryDropTableSuggestionMixin,
     # Migration change points (the four minimal suggestion protocols). Plain
     # classes, so they intercept no __init__; the two actionable ones reuse
     # existing core statements and this backend's partition nodes, and the two

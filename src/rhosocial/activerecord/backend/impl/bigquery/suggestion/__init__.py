@@ -16,21 +16,23 @@ from .change_suggestions import (
 )
 from .column_type_suggestion import BigQueryColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import BigQueryCreateTableLayoutSuggestionMixin
+from .create_table_suggestion import BigQueryCreateTableSuggestionMixin
 from .data_adapter_suggestion import BigQueryDataAdapterSuggestionMixin
+from .drop_table_suggestion import BigQueryDropTableSuggestionMixin
 from .data_type_suggestion import BigQueryDataTypeSuggestionMixin
 from .dml_returning_suggestion import BigQueryDMLReturningSuggestionMixin
 from .function_suggestion import BigQueryFunctionSuggestionMixin
 from .generated_key_suggestion import BigQueryGeneratedKeySuggestionMixin
-from .partition_suggestions import (
-    BigQueryPartitionAddSuggestionMixin,
-    BigQueryPartitionBuildSuggestionMixin,
-    BigQueryPartitionDropSuggestionMixin,
-    BigQueryPartitionMergeSuggestionMixin,
-    BigQueryPartitionRetentionSuggestionMixin,
-    BigQueryPartitionSplitSuggestionMixin,
-    BigQueryPartitionTableAlterSuggestionMixin,
-    BigQueryPartitionTableDropSuggestionMixin,
+from .partition_add_suggestion import BigQueryPartitionAddSuggestionMixin
+from .partition_build_suggestion import BigQueryPartitionBuildSuggestionMixin
+from .partition_drop_suggestion import BigQueryPartitionDropSuggestionMixin
+from .partition_merge_suggestion import BigQueryPartitionMergeSuggestionMixin
+from .partition_remove_partitioning_suggestion import (
+    BigQueryPartitionRemovePartitioningSuggestionMixin,
 )
+from .partition_retention_suggestion import BigQueryPartitionRetentionSuggestionMixin
+from .partition_split_suggestion import BigQueryPartitionSplitSuggestionMixin
+from .partition_table_drop_suggestion import BigQueryPartitionTableDropSuggestionMixin
 from .specific_column_type_suggestion import BigQuerySpecificColumnTypeSuggestionMixin
 from .specific_data_adapter_suggestion import BigQuerySpecificDataAdapterSuggestionMixin
 from .specific_data_type_suggestion import BigQuerySpecificDataTypeSuggestionMixin
@@ -58,7 +60,9 @@ __all__ = [
     "BigQueryPartitionDropSuggestionMixin",
     "BigQueryPartitionRetentionSuggestionMixin",
     "BigQueryPartitionTableDropSuggestionMixin",
-    "BigQueryPartitionTableAlterSuggestionMixin",
+    "BigQueryPartitionRemovePartitioningSuggestionMixin",
     "BigQueryPartitionSplitSuggestionMixin",
     "BigQueryPartitionMergeSuggestionMixin",
+    "BigQueryCreateTableSuggestionMixin",
+    "BigQueryDropTableSuggestionMixin",
 ]

@@ -11,9 +11,6 @@ validation, and the boundary that keeps the node out of core.
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.dialect.partition_capability import (
-    PartitionCapability,
-)
 from rhosocial.activerecord.backend.dialect.protocols.ddl.partition import (
     PartitionSupport,
 )
@@ -233,7 +230,6 @@ class TestCreateTableAttachment:
 #: ``AttributeError`` even though partition rendering already worked.
 PARTITION_SUPPORT_MEMBERS = (
     "supports_table_partitioning",
-    "partition_capability",
     "supports_partitioned_table_creation",
     "supports_partition_metadata_introspection",
     "supports_range_table_partitioning",
@@ -259,9 +255,10 @@ class TestCorePartitionCapabilitySurface:
 
     def test_table_partitioning_is_native(self, dialect):
         """BigQuery has partition DDL and addresses partitions by decorator."""
+        # NATIVE is derived from these two probes by the migration layer; the
+        # dialect states the facts, not the derived three-way label.
         assert dialect.supports_table_partitioning() is True
-        assert dialect.partition_capability() is PartitionCapability.NATIVE
-        assert str(dialect.partition_capability()) == "native"
+        assert dialect.supports_automatic_partitioning() is False
 
     def test_creation_and_metadata_introspection_are_supported(self, dialect):
         """``CREATE TABLE ... PARTITION BY`` and ``INFORMATION_SCHEMA.PARTITIONS``."""
