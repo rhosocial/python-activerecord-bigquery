@@ -2,9 +2,10 @@
 import builtins
 import logging
 import os
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_execution_error, log_execution_start, log_execution_summary,
 )
@@ -381,91 +382,165 @@ class BigQueryBackend(
         # Declared up front: connection state is read without reflection.
         self._client = None
         self._connected = False
+        # Serialises connect/disconnect/reconnect/ping. Re-entrant because
+        # ping() holds it while _reconnect() re-enters through connect().
+        self._connection_lock = threading.RLock()
         self._register_bigquery_adapters()
         # Monotonic per-column client-side PK counters (see insert()).
         self._pk_counters: Dict[Tuple, int] = {}
 
     def connect(self) -> None:
-        try:
-            from google.cloud import bigquery
-            from google.auth.credentials import AnonymousCredentials
-            from google.api_core.client_options import ClientOptions
-            config = self.config
-            endpoint = config.api_endpoint or None
-            use_anonymous = config.use_anonymous_credentials
-            client_options = ClientOptions(api_endpoint=endpoint) if endpoint else None
-            default_dataset = _default_dataset_reference(config)
-            # ``Client`` no longer takes a ``default_dataset`` argument; the
-            # dataset rides in the default query job configuration, which the
-            # client merges into every query that does not set one itself.
-            default_job_config = (
-                bigquery.QueryJobConfig(default_dataset=default_dataset)
-                if default_dataset
-                else None
-            )
-            if use_anonymous:
-                self._client = bigquery.Client(
-                    project=config.project or 'test',
-                    credentials=AnonymousCredentials(),
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
+        with self._connection_lock:
+            # Two threads that both saw "no client" must not each create one:
+            # the second would overwrite the first and leak it.
+            if self._client is not None:
+                self._connected = True
+                return
+            try:
+                from google.cloud import bigquery
+                from google.auth.credentials import AnonymousCredentials
+                from google.api_core.client_options import ClientOptions
+                config = self.config
+                endpoint = config.api_endpoint or None
+                use_anonymous = config.use_anonymous_credentials
+                client_options = ClientOptions(api_endpoint=endpoint) if endpoint else None
+                default_dataset = _default_dataset_reference(config)
+                # ``Client`` no longer takes a ``default_dataset`` argument; the
+                # dataset rides in the default query job configuration, which the
+                # client merges into every query that does not set one itself.
+                default_job_config = (
+                    bigquery.QueryJobConfig(default_dataset=default_dataset)
+                    if default_dataset
+                    else None
                 )
-            elif config.credentials_path:
-                self._client = bigquery.Client.from_service_account_json(
-                    config.credentials_path,
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
-                )
-            elif config.credentials_json:
-                self._client = bigquery.Client.from_service_account_info(
-                    config.credentials_json,
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
-                )
-            else:
-                project = config.project
-                self._client = bigquery.Client(
-                    project=project,
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
-                )
-            self._connected = True
-            self.log(logging.DEBUG, "Connected to BigQuery")
-        except Exception as e:
-            # The connection phase always surfaces ``ConnectionError``; the
-            # translator only decides whether the failure is transient.
-            raise _translate_connect_error(e) from e
+                if use_anonymous:
+                    self._client = bigquery.Client(
+                        project=config.project or 'test',
+                        credentials=AnonymousCredentials(),
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                elif config.credentials_path:
+                    self._client = bigquery.Client.from_service_account_json(
+                        config.credentials_path,
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                elif config.credentials_json:
+                    self._client = bigquery.Client.from_service_account_info(
+                        config.credentials_json,
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                else:
+                    project = config.project
+                    self._client = bigquery.Client(
+                        project=project,
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                self._connected = True
+                self.log(logging.DEBUG, "Connected to BigQuery")
+            except Exception as e:
+                # The connection phase always surfaces ``ConnectionError``; the
+                # translator only decides whether the failure is transient.
+                raise _translate_connect_error(e) from e
 
     def disconnect(self) -> None:
-        if self._client:
+        """Drop the client, rolling an active transaction back first.
+
+        The client and the transaction manager are cleared in ``finally``
+        even when that rollback fails: keeping a dead client installed would
+        let the next statement run outside the caller's transaction.
+        """
+        with self._connection_lock:
+            client = self._client
+            manager = self._transaction_manager
+            if client is None:
+                self._client = None
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self._connected = False
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from BigQuery")
             try:
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the cleanup must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
                 # BigQuery client doesn't require explicit close
-                pass
-            except Exception as e:
-                self.log(logging.WARNING, f"Error disconnecting from BigQuery: {e}")
             finally:
                 self._client = None
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
                 self._connected = False
 
     def ping(self, reconnect: bool = True) -> bool:
-        if self._client is None:
-            if reconnect:
-                self.connect()
-                return True
-            return False
-        try:
-            dataset_ref = self._client.dataset(self.config.dataset or 'default')
-            list(self._client.list_dataset_refs(dataset_ref))
-            return True
-        except Exception:
-            if reconnect:
+        """Check that the client can still reach the service.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the session; replacing the
+                client would split the caller's work across two sessions.
+        """
+        with self._connection_lock:
+            if self._client is None:
+                if not reconnect:
+                    return False
+                ensure_reconnect_allowed(self, "ping")
                 try:
-                    self.disconnect()
                     self.connect()
                     return True
-                except Exception:
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {e}")
                     return False
-            return False
+            try:
+                dataset_ref = self._client.dataset(self.config.dataset or 'default')
+                list(self._client.list_dataset_refs(dataset_ref))
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"BigQuery connection ping failed: {e}")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Failed to reconnect")
+                return False
+
+    def _reconnect(self) -> bool:
+        """Attempt to reconnect to BigQuery.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._client
+        with self._connection_lock:
+            # Another thread may have replaced the client while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._client is not None and self._client is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as exc:
+                self.log(logging.WARNING, f"Reconnection failed: {exc}")
+                return False
 
     def _handle_error(self, error: Exception) -> None:
         """Translate a driver exception into a taxonomy error and raise it.

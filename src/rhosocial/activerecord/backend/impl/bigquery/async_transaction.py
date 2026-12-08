@@ -1,10 +1,12 @@
 """BigQuery async transaction management."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from typing import Optional
 
 from rhosocial.activerecord.backend.errors import (
     IsolationLevelError,
+    TransactionError,
     UnsupportedIsolationLevelError,
 )
 from rhosocial.activerecord.backend.transaction import IsolationLevel
@@ -17,6 +19,7 @@ class AsyncBigQueryTransactionManager:
         self._savepoint_counter = 0
         self._active = False
         self._isolation_level: Optional[IsolationLevel] = None
+        self._owner_task = None  # Which async task opened the transaction
 
     @property
     def is_active(self) -> bool:
@@ -59,8 +62,16 @@ class AsyncBigQueryTransactionManager:
         # the outer transaction instead of issuing a second BEGIN, and leaving
         # the nested block must not clear the outer transaction's state.
         if self._active:
+            owner = asyncio.current_task()
+            if self._owner_task is not None and self._owner_task is not owner:
+                raise TransactionError(
+                    "this connection's transaction is owned by another task; one "
+                    "connection cannot serve two concurrent transactions. Give each "
+                    "task its own connection."
+                )
             yield self
             return
+        self._owner_task = asyncio.current_task()
         try:
             await self.connection.execute("BEGIN TRANSACTION")
             self._active = True
@@ -78,6 +89,22 @@ class AsyncBigQueryTransactionManager:
             raise
         finally:
             self._active = False
+            self._owner_task = None
+
+    async def rollback(self) -> None:
+        """Roll back the transaction this manager opened, if any.
+
+        Used by ``disconnect()``: a session that is going away must not leave
+        an open transaction behind. The manager stops considering itself active
+        even when the statement fails -- the session is discarded either way.
+        """
+        if not self._active:
+            return
+        try:
+            await self.connection.execute("ROLLBACK TRANSACTION")
+        finally:
+            self._active = False
+            self._owner_task = None
 
     @asynccontextmanager
     async def savepoint(self, name: Optional[str] = None):

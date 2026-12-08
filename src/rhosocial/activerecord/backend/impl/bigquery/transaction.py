@@ -1,10 +1,12 @@
 """BigQuery transaction management."""
 
+import threading
 from contextlib import contextmanager
 from typing import Optional
 
 from rhosocial.activerecord.backend.errors import (
     IsolationLevelError,
+    TransactionError,
     UnsupportedIsolationLevelError,
 )
 from rhosocial.activerecord.backend.transaction import IsolationLevel
@@ -17,6 +19,7 @@ class BigQueryTransactionManager:
         self._savepoint_counter = 0
         self._active = False
         self._isolation_level: Optional[IsolationLevel] = None
+        self._owner_thread = None  # Which thread opened the transaction
 
     @property
     def is_active(self) -> bool:
@@ -59,8 +62,16 @@ class BigQueryTransactionManager:
         # the outer transaction instead of issuing a second BEGIN, and leaving
         # the nested block must not clear the outer transaction's state.
         if self._active:
+            owner = threading.get_ident()
+            if self._owner_thread is not None and self._owner_thread != owner:
+                raise TransactionError(
+                    "this connection's transaction is owned by another thread; one "
+                    "connection cannot serve two concurrent transactions. Give each "
+                    "thread its own backend."
+                )
             yield self
             return
+        self._owner_thread = threading.get_ident()
         try:
             self.connection.execute("BEGIN TRANSACTION")
             self._active = True
@@ -78,6 +89,22 @@ class BigQueryTransactionManager:
             raise
         finally:
             self._active = False
+            self._owner_thread = None
+
+    def rollback(self) -> None:
+        """Roll back the transaction this manager opened, if any.
+
+        Used by ``disconnect()``: a session that is going away must not leave
+        an open transaction behind. The manager stops considering itself active
+        even when the statement fails -- the session is discarded either way.
+        """
+        if not self._active:
+            return
+        try:
+            self.connection.execute("ROLLBACK TRANSACTION")
+        finally:
+            self._active = False
+            self._owner_thread = None
 
     @contextmanager
     def savepoint(self, name: Optional[str] = None):

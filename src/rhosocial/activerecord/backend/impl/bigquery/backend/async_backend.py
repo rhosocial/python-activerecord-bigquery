@@ -1,9 +1,10 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/backend/async_backend.py
 """BigQuery asynchronous backend implementation."""
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from rhosocial.activerecord.backend.base import AsyncStorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_execution_error, log_execution_start,
 )
@@ -65,6 +66,10 @@ class AsyncBigQueryBackend(
         # Declared up front: connection state is read without reflection.
         self._client = None
         self._connected = False
+        # Serialises connect/disconnect/reconnect/ping across tasks. Created
+        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's current
+        # event loop, and a backend may be constructed before one exists.
+        self._connection_lock: Optional[asyncio.Lock] = None
         # Monotonic per-column client-side PK counters (see insert()).
         self._pk_counters = {}
         # Keep the async backend's adapter registry in step with the sync one.
@@ -81,7 +86,21 @@ class AsyncBigQueryBackend(
         from .backend import BigQueryBackend
         return BigQueryBackend.get_type_adapters(self)
 
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock, created inside the running loop."""
+        if self._connection_lock is None:
+            self._connection_lock = asyncio.Lock()
+        return self._connection_lock
+
     async def connect(self) -> None:
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
+        """Create the client; the caller holds ``_connection_lock``."""
+        if self._client is not None:
+            self._connected = True
+            return
         try:
             from google.cloud import bigquery
             from google.auth.credentials import AnonymousCredentials
@@ -132,26 +151,103 @@ class AsyncBigQueryBackend(
             raise _translate_connect_error(e) from e
 
     async def disconnect(self) -> None:
-        if self._client:
+        async with self._lock():
+            await self._disconnect_locked()
+
+    async def _disconnect_locked(self) -> None:
+        """Drop the client; the caller holds ``_connection_lock``.
+
+        An active transaction is rolled back first. The client and the
+        transaction manager are cleared in ``finally`` even when that rollback
+        fails: keeping a dead client installed would let the next statement
+        run outside the caller's transaction.
+        """
+        client = self._client
+        manager = self._transaction_manager
+        if client is None:
             self._client = None
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self._connected = False
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from BigQuery")
+        try:
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as exc:  # noqa: BLE001 - the cleanup must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {exc}",
+                    )
+            # BigQuery client doesn't require explicit close
+        finally:
+            self._client = None
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
             self._connected = False
 
     async def ping(self, reconnect: bool = True) -> bool:
+        """Check that the client can still reach the service.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the session; replacing the
+                client would split the caller's work across two sessions.
+        """
         if self._client is None:
-            if reconnect:
+            if not reconnect:
+                return False
+            ensure_reconnect_allowed(self, "ping")
+            try:
                 await self.connect()
                 return True
-            return False
+            except ConnectionError as e:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {e}")
+                return False
         try:
             dataset_ref = self._client.dataset(self.config.dataset or 'default')
             list(self._client.list_dataset_refs(dataset_ref))
             return True
-        except Exception:
-            if reconnect:
-                await self.disconnect()
-                await self.connect()
-                return True if self._client else False
+        except Exception as e:
+            self.log(logging.WARNING, f"BigQuery connection ping failed: {e}")
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect():
+                return True
+            self.log(logging.WARNING, "Failed to reconnect")
             return False
+
+    async def _reconnect(self) -> bool:
+        """Attempt to reconnect to BigQuery.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._client
+        async with self._lock():
+            # Another task may have replaced the client while this one waited
+            # for the lock; reconnecting again would kill a healthy one.
+            if self._client is not None and self._client is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                await self._disconnect_locked()
+                await self._connect_locked()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as exc:
+                self.log(logging.WARNING, f"Reconnection failed: {exc}")
+                return False
 
     @property
     def transaction_manager(self) -> AsyncBigQueryTransactionManager:
