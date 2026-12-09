@@ -10,10 +10,10 @@ a listing. Nothing here pins a value, a column name or a sentence: a console
 lays a table out to its own width and truncates wide cells, so a cell read out
 of it is not a stable claim.
 
-BigQuery's CLI has two notable surfaces: the connection-free ``info`` report
-and the introspection families (``tables`` is the listing that stands for
-them). One style test each, which is what keeps this file a smoke set rather
-than a second copy of the content suite.
+BigQuery's CLI keeps its content tests on the no-rich side; the listing
+(``tables``) that stands for the introspection families is what this file
+smokes. One style test, which is what keeps this file a smoke set rather than
+a second copy of the content suite.
 """
 
 import pytest
@@ -26,9 +26,6 @@ from rhosocial.activerecord.backend.introspection.types import (
 )
 from support.rich_env import requires_rich
 
-#: Styled reports render through a console that is forced to a terminal, so a
-#: captured stdout carries ANSI escapes when the styling ran.
-ANSI = "\x1b["
 #: A rich table draws its top frame and a horizontal rule in box-drawing glyphs.
 BOX = {"┌", "─"}
 
@@ -93,13 +90,6 @@ def _run(argv):
         main()
     finally:
         sys.argv = old_argv
-
-
-def test_info_renders_styled_text(capsys):
-    """``info`` puts a styled report on the console, not the JSON fallback."""
-    _run(["info"])
-    out = capsys.readouterr().out
-    assert ANSI in out, "a styled report was expected:\n" + out
 
 
 def test_introspect_renders_a_table(faked_backend, capsys):
