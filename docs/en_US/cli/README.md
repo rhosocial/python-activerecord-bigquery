@@ -126,6 +126,31 @@ against a feature level other than the backend's configured one (e.g.
 `--list <module>`, `--show <qualified-name>`, `--describe <qualified-name>`.
 It needs no connection of its own.
 
+## Table lifecycle suggestions
+
+The shared `partition` CLI group (`status`, `list`, `plan`, `apply`) is registered only by
+backends that supply an adapter for it; this backend's CLI does not, so `partition` is not
+one of the subcommands above. The CREATE / DROP TABLE plans are reached from Python:
+
+```python
+from rhosocial.activerecord.backend.expression.objects import Table
+from rhosocial.activerecord.backend.suggestion import DropTableRequest
+
+answer = dialect.suggest_drop_table(DropTableRequest(table=Table(dialect, "events")))
+```
+
+On backends with the group, the equivalent commands are `partition plan --table T --op
+build` (CREATE-time partitioning), `partition apply --table T --op build --yes`,
+`partition plan --table T --op table_drop` and `partition apply --table T --op table_drop
+--yes`, plus `partition status` for the capability matrix. Their exit codes are 0 for a
+valued answer, 1 for a refusal, 2 for no action, 3 for a structurally absent operation, 4
+for a usage error and 5 for an execution failure.
+
+The runnable walkthrough is
+`src/rhosocial/activerecord/backend/impl/bigquery/examples/partition_maintenance_regression.py`;
+`partition_cli_regression.ps1` prints the commands above with this backend's
+structural-absence annotation and the documented exit codes.
+
 ## Types and output
 
 Fifteen introspection types are offered: `tables`, `views`, `routines`, `columns`,
