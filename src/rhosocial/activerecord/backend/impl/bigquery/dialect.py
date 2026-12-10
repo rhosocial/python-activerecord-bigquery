@@ -12,7 +12,7 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     PredicateMixin, ExpressionMixin, DQLMixin, DMLMixin,
     SetOperationMixin, DateTimeMixin,
     DDLColumnMixin, ColumnAttributeMixin, DataTypeMixin, UserDefinedTypeMixin,
-    DomainMixin, TransactionControlMixin, TransactionalDDLMixin, CollationMixin,
+    DomainMixin, TransactionControlMixin, CollationMixin,
     # The two auto-increment mechanisms: BigQuery declares the parameterised
     # identity clause through BigQueryIdentityColumnMixin, and inherits
     # AutoIncrementColumnMixin so the parameterless AUTO_INCREMENT marker refuses
@@ -290,7 +290,7 @@ class BigQueryDialect(
     # deriver (base.derivation) before reaching the dialect; the deprecated
     # translate_ar_attribute is no longer part of this path.
     DDLColumnMixin, ColumnAttributeMixin, DataTypeMixin,
-    TransactionControlMixin, TransactionalDDLMixin, CollationMixin,
+    TransactionControlMixin, CollationMixin,
     # LPAD/RPAD/REPEAT are the three of the four string nodes BigQuery spells
     # natively, so the shared defaults are the answer for them unchanged;
     # TRIM is the one with a local override above.
