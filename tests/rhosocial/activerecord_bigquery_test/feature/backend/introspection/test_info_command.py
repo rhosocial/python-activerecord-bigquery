@@ -180,7 +180,8 @@ class TestPartitionAndSuggestions:
     def test_suggestions_are_grouped_and_explained(self, capsys):
         payload = run_json(capsys, "suggestions")["suggestions"]
         assert payload
-        for category, entries in payload.items():
+        families = payload["families"]
+        for category, entries in families.items():
             assert category in info_cli.SUGGESTION_CATEGORY_ORDER
             assert entries
             for entry in entries:
@@ -189,5 +190,5 @@ class TestPartitionAndSuggestions:
 
         code, text = run(capsys, "suggestions")
         assert code == info_cli.EXIT_ACTION
-        for category in payload:
-            assert category + ":" in text
+        for category in families:
+            assert category + " (" in text
