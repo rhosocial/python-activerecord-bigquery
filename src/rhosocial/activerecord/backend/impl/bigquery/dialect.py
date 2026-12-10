@@ -82,6 +82,7 @@ from .mixins import (
     BigQueryPartitionMergeSuggestionMixin,
     BigQueryCreateTableSuggestionMixin,
     BigQueryDropTableSuggestionMixin,
+    BigQueryAlterTableSuggestionMixin,
     BigQueryDQLMixin,
     BigQuerySchemaMixin,
     BigQueryNamespaceMixin,
@@ -156,6 +157,7 @@ class BigQueryDialect(
     BigQueryPartitionMergeSuggestionMixin,
     BigQueryCreateTableSuggestionMixin,
     BigQueryDropTableSuggestionMixin,
+    BigQueryAlterTableSuggestionMixin,
     # Migration change points (the four minimal suggestion protocols). Plain
     # classes, so they intercept no __init__; the two actionable ones reuse
     # existing core statements and this backend's partition nodes, and the two
@@ -362,6 +364,10 @@ class BigQueryDialect(
             "DATE": "DATE",
             "DECIMAL": "BIGNUMERIC",
         }
+
+    def supports_transactional_ddl(self) -> bool:
+        """BigQuery has no multi-statement DDL transaction."""
+        return False
 
     # -- CREATE TABLE diff (the ALTER TABLE probes core consults) -------------
     #

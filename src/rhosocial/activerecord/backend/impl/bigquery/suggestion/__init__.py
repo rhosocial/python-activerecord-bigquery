@@ -17,6 +17,7 @@ from .change_suggestions import (
 from .column_type_suggestion import BigQueryColumnTypeSuggestionMixin
 from .create_table_layout_suggestion import BigQueryCreateTableLayoutSuggestionMixin
 from .create_table_suggestion import BigQueryCreateTableSuggestionMixin
+from .alter_table_suggestion import BigQueryAlterTableSuggestionMixin
 from .data_adapter_suggestion import BigQueryDataAdapterSuggestionMixin
 from .drop_table_suggestion import BigQueryDropTableSuggestionMixin
 from .data_type_suggestion import BigQueryDataTypeSuggestionMixin
@@ -65,4 +66,5 @@ __all__ = [
     "BigQueryPartitionMergeSuggestionMixin",
     "BigQueryCreateTableSuggestionMixin",
     "BigQueryDropTableSuggestionMixin",
+    "BigQueryAlterTableSuggestionMixin",
 ]
