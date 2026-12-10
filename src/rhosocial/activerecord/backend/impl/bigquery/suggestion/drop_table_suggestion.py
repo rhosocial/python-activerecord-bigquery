@@ -24,6 +24,7 @@ from ....suggestion import (
     chain_advisories,
     dependent_constraint_statements,
     drop_table_steps,
+    dialect_transactional_ddl,
     failure_policy,
     has_plan_facts,
     partition_property_reports,
@@ -72,7 +73,7 @@ class BigQueryDropTableSuggestionMixin:
                 for name in request.requested
             },
         )
-        transactional = getattr(self, "supports_transactional_ddl", lambda: False)()
+        transactional = dialect_transactional_ddl(self)
         owned_sequences = tuple(getattr(request, "owned_sequences", ()) or ())
         external_sequences = tuple(getattr(request, "external_sequences", ()) or ())
         dispositions = (

@@ -35,8 +35,7 @@ class BigQueryGeneratedKeySuggestionMixin:
 
     def _identity_available(self) -> bool:
         """Whether this backend implements ``supports_identity_column()`` as true."""
-        probe = getattr(self, "supports_identity_column", None)
-        return bool(probe()) if callable(probe) else False
+        return self.supports_identity_column()
 
     def _probe(self, name: str) -> bool:
         """Read one identity option probe, treating an absent probe as False."""
@@ -70,9 +69,7 @@ class BigQueryGeneratedKeySuggestionMixin:
             reason=reason,
         )
 
-    def suggest_generated_key(
-        self, request: GeneratedKeyRequest
-    ) -> GeneratedKeySuggestion:
+    def suggest_generated_key(self, request: GeneratedKeyRequest) -> GeneratedKeySuggestion:
         """Answer with the client key or identity clause, or name alternatives."""
         preference = request.preference
 
@@ -100,9 +97,7 @@ class BigQueryGeneratedKeySuggestionMixin:
                 origin=GeneratedKeyOrigin.NATIVE,
                 action=GeneratedKeyAction.GENERATE,
                 storage_type=request.default_type,
-                clause=IdentityClause(
-                    self, **accepted_option_values(request.options, accepted)
-                ),
+                clause=IdentityClause(self, **accepted_option_values(request.options, accepted)),
                 options=option_reports(request.options, accepted, "IDENTITY"),
             )
 
