@@ -83,6 +83,7 @@ from .mixins import (
     BigQueryCreateTableSuggestionMixin,
     BigQueryDropTableSuggestionMixin,
     BigQueryAlterTableSuggestionMixin,
+    BigQueryTableReshapeSuggestionMixin,
     BigQueryDQLMixin,
     BigQuerySchemaMixin,
     BigQueryNamespaceMixin,
@@ -158,6 +159,11 @@ class BigQueryDialect(
     BigQueryCreateTableSuggestionMixin,
     BigQueryDropTableSuggestionMixin,
     BigQueryAlterTableSuggestionMixin,
+    # Table reshape: shadow create, batched INSERT ... SELECT copy and the
+    # ALTER TABLE ... RENAME TO chain (one atomic rename for a new name, a
+    # reported sequential window for a replace). A plain class, so it has no
+    # __init__ to intercept and only reads the probes above.
+    BigQueryTableReshapeSuggestionMixin,
     # Migration change points (the four minimal suggestion protocols). Plain
     # classes, so they intercept no __init__; the two actionable ones reuse
     # existing core statements and this backend's partition nodes, and the two

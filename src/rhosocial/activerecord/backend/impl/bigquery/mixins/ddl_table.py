@@ -110,6 +110,21 @@ class BigQueryTableMixin:
             )
         return super().format_create_table_statement(expr)
 
+    def supports_rename_table(self) -> bool:
+        """Whether ``ALTER TABLE ... RENAME TO`` is supported.
+
+        ``True``: the documented grammar is
+        ``ALTER TABLE [ IF EXISTS ] table_name RENAME TO new_table_name``.
+        The destination is a bare table name and stays in the source table's
+        dataset; BigQuery does not move a table between datasets with this
+        statement.  The operation rewrites the table's metadata only, so it
+        does not update views or materialized views that reference the table.
+
+        Reference (fetched 2026-12-05):
+        https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#alter_table_rename_statement
+        """
+        return True
+
     def supports_rename_column(self) -> bool:
         """Whether ``ALTER TABLE ... RENAME COLUMN`` is supported.
 

@@ -68,6 +68,7 @@ from ..suggestion import (
     BigQueryPartitionTableDropSuggestionMixin,
     BigQueryTableConstraintChangeSuggestionMixin,
     BigQueryTableIndexChangeSuggestionMixin,
+    BigQueryTableReshapeSuggestionMixin,
 )
 from .truncate import BigQueryTruncateMixin
 from .upsert import BigQueryUpsertMixin
@@ -101,6 +102,7 @@ __all__ = [
     "BigQueryCreateTableSuggestionMixin",
     "BigQueryDropTableSuggestionMixin",
     "BigQueryAlterTableSuggestionMixin",
+    "BigQueryTableReshapeSuggestionMixin",
     "BigQueryIdentityColumnMixin",
     "BigQueryIdentifierMixin",
     "BigQueryIndexMixin",
