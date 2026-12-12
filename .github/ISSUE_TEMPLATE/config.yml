@@ -1,0 +1,29 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Start a discussion
+    url: https://github.com/rhosocial/python-activerecord-bigquery/discussions/new/choose
+    about: Suspected BigQuery defects and feature ideas start here.
+  - name: Suspected backend defect
+    url: https://github.com/rhosocial/python-activerecord-bigquery/discussions/new?category=general
+    about: Ask for help confirming whether a behavior is a BigQuery backend defect.
+  - name: Backend feature ideas
+    url: https://github.com/rhosocial/python-activerecord-bigquery/discussions/new?category=ideas
+    about: Propose a BigQuery-specific feature.
+  - name: Security vulnerability
+    url: https://github.com/rhosocial/python-activerecord-bigquery/security/advisories/new
+    about: Report security vulnerabilities privately. Do not open a public issue or discussion.
+  - name: Issue policy and repository routing
+    url: https://github.com/rhosocial/python-activerecord-bigquery/blob/main/ISSUES.md
+    about: Read the issue scope and find the right repository before opening an issue.
+  - name: Core library and cross-backend issues
+    url: https://github.com/rhosocial/python-activerecord/issues
+    about: Core defects, cross-backend issues, and core feature requests are handled in the core repository.
+  - name: Test case proposals
+    url: https://github.com/rhosocial/python-activerecord-testsuite/discussions/new?category=ideas
+    about: New or adjusted shared test cases are discussed in the testsuite repository.
+  - name: New backend request
+    url: https://github.com/rhosocial/python-activerecord/discussions/new?category=ideas-feedback
+    about: New database backend proposals start in the core repository.
+  - name: Documentation
+    url: https://github.com/rhosocial/python-activerecord/wiki
+    about: Read the documentation and guides.
