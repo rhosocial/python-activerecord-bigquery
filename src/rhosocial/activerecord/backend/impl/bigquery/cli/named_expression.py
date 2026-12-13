@@ -55,13 +55,13 @@ def handle(args):
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
     def _get_requested_version():
-        version = getattr(args, "dialect_version", None)
+        version = args.dialect_version
         if version:
             return tuple(int(part) for part in version.split("."))
         return None
 
     def _dataset_of(backend):
-        return getattr(getattr(backend, "config", None), "dataset", None)
+        return backend.config.dataset
 
     def _dialect_of(backend):
         # A requested version is a standalone dialect -- probing tags for a
@@ -75,7 +75,7 @@ def handle(args):
 
     def create_dialect():
         version = _get_requested_version()
-        default_dataset = getattr(args, "dataset", None)
+        default_dataset = args.dataset
         if version:
             return BigQueryDialect(version=version, default_dataset=default_dataset)
         return BigQueryDialect(default_dataset=default_dataset)
@@ -97,10 +97,10 @@ def handle(args):
         return backend.execute(sql, params, options=ExecutionOptions(stmt_type=stmt_type))
 
     def disconnect():
-        if backend and getattr(backend, "_client", None):
+        if backend is not None and backend._client is not None:
             backend.disconnect()
 
-    is_async = getattr(args, "is_async", False)
+    is_async = args.is_async
     if is_async:
         async_backend = None
 
@@ -116,14 +116,14 @@ def handle(args):
         async def execute_query_async(sql, params, stmt_type):
             # The core handler does not connect the async backend it was
             # handed; connect on first use so a dry run stays offline.
-            if not getattr(async_backend, "_client", None):
+            if async_backend._client is None:
                 await async_backend.connect()
             return await async_backend.execute(
                 sql, params, options=ExecutionOptions(stmt_type=stmt_type)
             )
 
         async def disconnect_async():
-            if async_backend and getattr(async_backend, "_client", None):
+            if async_backend is not None and async_backend._client is not None:
                 await async_backend.disconnect()
 
         handle_ne(

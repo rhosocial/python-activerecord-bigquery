@@ -70,10 +70,10 @@ def handle(args):
         return backend
 
     def disconnect():
-        if backend and getattr(backend, "_client", None):
+        if backend is not None and backend._client is not None:
             backend.disconnect()
 
-    is_async = getattr(args, "is_async", False)
+    is_async = args.is_async
     if is_async:
         async_backend = None
 
@@ -84,7 +84,7 @@ def handle(args):
             return async_backend
 
         async def disconnect_async():
-            if async_backend and getattr(async_backend, "_client", None):
+            if async_backend is not None and async_backend._client is not None:
                 await async_backend.disconnect()
 
         handle_npg(

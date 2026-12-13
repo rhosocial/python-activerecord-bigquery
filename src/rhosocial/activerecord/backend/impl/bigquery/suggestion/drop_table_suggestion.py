@@ -13,9 +13,11 @@ returned in full with the non-transactional advisory.
 
 from __future__ import annotations
 
+from ....dialect.mixins.ddl_sequence import SequenceMixin
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
     SuggestionAnswerStatus,
@@ -23,8 +25,8 @@ from ....suggestion import (
     TableStepRole,
     chain_advisories,
     dependent_constraint_statements,
-    drop_table_steps,
     dialect_transactional_ddl,
+    drop_table_steps,
     failure_policy,
     has_plan_facts,
     partition_property_reports,
@@ -40,12 +42,23 @@ class BigQueryDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest, so every fact beyond ``table`` is read defensively.
+        # PartitionRequest: that request carries only the table reference and
+        # the requested properties, so the DROP TABLE facts are read from a
+        # DropTableRequest and defaulted for the partition one.
         table = request.table
-        if_exists = getattr(request, "if_exists", False)
-        cascade = getattr(request, "cascade", False)
-        restrict = getattr(request, "restrict", False)
-        purge = getattr(request, "purge", False)
+        if isinstance(request, DropTableRequest):
+            if_exists = request.if_exists
+            cascade = request.cascade
+            restrict = request.restrict
+            purge = request.purge
+            owned_sequences = tuple(request.owned_sequences or ())
+            external_sequences = tuple(request.external_sequences or ())
+            inbound_foreign_keys = tuple(request.inbound_foreign_keys or ())
+        else:
+            if_exists = cascade = restrict = purge = False
+            owned_sequences = ()
+            external_sequences = ()
+            inbound_foreign_keys = ()
         statement = (
             DropTableStatement(
                 self,
@@ -74,15 +87,13 @@ class BigQueryDropTableSuggestionMixin:
             },
         )
         transactional = dialect_transactional_ddl(self)
-        owned_sequences = tuple(getattr(request, "owned_sequences", ()) or ())
-        external_sequences = tuple(getattr(request, "external_sequences", ()) or ())
         dispositions = (
             sequence_dispositions(self, owned_sequences, external_sequences) if supported else ()
         )
         steps = ()
         if supported and has_plan_facts(request):
-            dependent = tuple(getattr(request, "inbound_foreign_keys", ()) or ())
-            sequences_supported = getattr(self, "supports_sequence", lambda: False)()
+            dependent = inbound_foreign_keys
+            sequences_supported = isinstance(self, SequenceMixin) and self.supports_sequence()
             sequences = tuple(
                 (
                     name,

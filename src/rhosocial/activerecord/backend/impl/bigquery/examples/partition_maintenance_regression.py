@@ -34,8 +34,10 @@ have reached BigQuery.
 from __future__ import annotations
 
 import argparse
+from enum import Enum
 from typing import Optional, Sequence
 
+from rhosocial.activerecord.backend.dialect.mixins.ddl_sequence import SequenceMixin
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.suggestion import (
@@ -96,14 +98,21 @@ def _print_reports(answer) -> None:
         print(f"  property {report.name}: {mark}{reason}")
 
 
-def _print_alternatives(answer) -> None:
-    alternatives = getattr(answer, "alternatives", ()) or ()
+def _alternative_word(item) -> str:
+    """The enum member's value, or the item itself when it is already a word."""
+    return item.value if isinstance(item, Enum) else str(item)
+
+
+def _print_alternative_words(alternatives) -> None:
     if alternatives:
-        words = ", ".join(str(getattr(item, "value", item)) for item in alternatives)
+        words = ", ".join(_alternative_word(item) for item in alternatives)
         print(f"  alternatives: {words}")
-    reason = getattr(answer, "reason", "")
-    if reason:
-        print(f"  reason: {reason}")
+
+
+def _print_alternatives(answer) -> None:
+    _print_alternative_words(answer.alternatives)
+    if answer.reason:
+        print(f"  reason: {answer.reason}")
 
 
 def _print_answer(label: str, answer) -> None:
@@ -231,12 +240,12 @@ def _refusal_walkthrough(dialect) -> None:
 
 def _print_partition_answer(label: str, answer) -> None:
     print(f"\n[{label}] status={answer.status.value} state={answer.state.value}")
-    operations = getattr(answer, "operations", ()) or ()
+    operations = answer.operations
     if not operations:
         print("  operations: <none>")
     for operation in operations:
         print(f"  SQL: {_sql(operation)}")
-    _print_alternatives(answer)
+    _print_alternative_words(answer.alternatives)
     for report in answer.property_reports:
         mark = "honoured" if report.honoured else "refused"
         reason = f" -- {report.reason}" if report.reason else ""
@@ -285,7 +294,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     dialect = _dialect()
     print(f"dialect: {dialect.name}")
     print(f"table partitioning: {dialect.supports_table_partitioning()}")
-    print("sequence object: " f"{getattr(dialect, 'supports_sequence', lambda: False)()}")
+    sequences = isinstance(dialect, SequenceMixin) and dialect.supports_sequence()
+    print(f"sequence object: {sequences}")
     _partition_snapshot(dialect)
     _create_walkthrough(dialect)
     _drop_walkthrough(dialect)

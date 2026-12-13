@@ -37,20 +37,20 @@ class BigQueryGeneratedKeySuggestionMixin:
         """Whether this backend implements ``supports_identity_column()`` as true."""
         return self.supports_identity_column()
 
-    def _probe(self, name: str) -> bool:
-        """Read one identity option probe, treating an absent probe as False."""
-        probe = getattr(self, name, None)
-        return bool(probe()) if callable(probe) else False
+    @staticmethod
+    def _probe(probe) -> bool:
+        """Read one identity option probe as a bool."""
+        return bool(probe())
 
     def _identity_accepted(self) -> Dict[str, bool]:
         """Probe each identity option the dialect's spelling can express."""
         return {
-            "generation": self._probe("supports_identity_generation_always"),
-            "start": self._probe("supports_identity_start"),
-            "increment": self._probe("supports_identity_increment"),
-            "minvalue": self._probe("supports_identity_minvalue"),
-            "maxvalue": self._probe("supports_identity_maxvalue"),
-            "cycle": self._probe("supports_identity_cycle"),
+            "generation": self._probe(self.supports_identity_generation_always),
+            "start": self._probe(self.supports_identity_start),
+            "increment": self._probe(self.supports_identity_increment),
+            "minvalue": self._probe(self.supports_identity_minvalue),
+            "maxvalue": self._probe(self.supports_identity_maxvalue),
+            "cycle": self._probe(self.supports_identity_cycle),
         }
 
     def _refuse(

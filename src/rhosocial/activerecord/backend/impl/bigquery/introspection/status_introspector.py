@@ -126,13 +126,27 @@ class BigQueryStatusIntrospectorMixin:
     # ------------------------------------------------------------------ #
 
     def _config(self) -> Any:
-        """The connection config, or ``None`` on a backend stub."""
-        return getattr(self._backend, "config", None)
+        """The connection config this backend was built from."""
+        return self._backend.config
 
     def _setting(self, name: str) -> Any:
-        """Read one connection setting without failing on a missing config."""
+        """Read one declared connection setting, or ``None`` when unknown.
+
+        The names are the fields :class:`BigQueryConnectionConfig` (and its
+        connection mixins) declare; an undeclared name is not a setting and
+        answers ``None`` rather than being resolved from a string.
+        """
         config = self._config()
-        return getattr(config, name, None) if config is not None else None
+        if config is None:
+            return None
+        settings = {
+            "project": config.project,
+            "dataset": config.dataset,
+            "location": config.location,
+            "api_endpoint": config.api_endpoint,
+            "user": config.user,
+        }
+        return settings.get(name)
 
     def _configuration_items(self) -> List[StatusItem]:
         """The client-side settings, as ``CONFIGURATION`` status items.
@@ -277,8 +291,10 @@ class BigQueryStatusIntrospectorMixin:
         """
         if row is None:
             return None
-        if hasattr(row, "_asdict"):
+        try:
             row = row._asdict()
+        except AttributeError:
+            pass
         if isinstance(row, Mapping):
             lowered = {str(column).lower(): value for column, value in row.items()}
             return lowered.get(key.lower())
@@ -438,7 +454,7 @@ class BigQueryStatusIntrospectorMixin:
         try:
             version = self._backend.get_server_version()
         except (AttributeError, TypeError):
-            version = getattr(self._backend, "_version", None)
+            version = self._backend._version
         if isinstance(version, (tuple, list)):
             return ".".join(str(part) for part in version)
         if version is None:

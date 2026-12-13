@@ -105,7 +105,7 @@ def create_parser(subparsers):
 def handle(args):
     """Handle the query subcommand."""
     # Set log level (query only)
-    numeric_level = getattr(logging, args.log_level.upper(), None)
+    numeric_level = logging.getLevelName(args.log_level.upper())
     if not isinstance(numeric_level, int):
         raise ValueError(f"Invalid log level: {args.log_level}")
 
@@ -161,7 +161,7 @@ def handle(args):
     config = resolve_connection_config_from_args(args)
     kwargs = {"use_ascii": args.rich_ascii}
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         backend = AsyncBigQueryBackend(connection_config=config)
         asyncio.run(_execute_query_async(sql_source, backend, provider, **kwargs))
     else:
@@ -200,7 +200,7 @@ def _execute_query_sync(sql_query: str, backend: BigQueryBackend, provider, **kw
         provider.display_unexpected_error(e, is_async=False)
         sys.exit(1)
     finally:
-        if getattr(backend, "_client", None):
+        if backend._client is not None:
             backend.disconnect()
             provider.display_disconnect(is_async=False)
 
@@ -231,6 +231,6 @@ async def _execute_query_async(sql_query: str, backend: AsyncBigQueryBackend, pr
         provider.display_unexpected_error(e, is_async=True)
         sys.exit(1)
     finally:
-        if getattr(backend, "_client", None):
+        if backend._client is not None:
             await backend.disconnect()
             provider.display_disconnect(is_async=True)

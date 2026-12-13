@@ -179,8 +179,8 @@ def resolve_connection_config_from_args(args):
         BigQueryConnectionConfig,
     )
 
-    named_connection = getattr(args, "named_connection", None)
-    connection_params = getattr(args, "connection_params", []) or []
+    named_connection = args.named_connection
+    connection_params = args.connection_params or []
     overrides = parse_params(connection_params) if connection_params else {}
 
     if named_connection:

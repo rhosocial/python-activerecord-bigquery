@@ -83,6 +83,7 @@ from ....suggestion import (
     dialect_transactional_ddl,
     suggestion_property_reports,
 )
+from ..expression.objects.table import BigQueryPartitionDecoratedTable
 from ..expression.statements.partition import BigQueryCreateTableStatement
 
 __all__ = ["BigQueryTableReshapeSuggestionMixin"]
@@ -144,7 +145,12 @@ class BigQueryTableReshapeSuggestionMixin:
                 alternatives=(ChangePointFallback.SUPPLY_FIELD,),
             )
 
-        if request.table is not None and getattr(request.table, "partition", None) is not None:
+        table_partition = (
+            request.table.partition
+            if isinstance(request.table, BigQueryPartitionDecoratedTable)
+            else None
+        )
+        if table_partition is not None:
             reason = "a partition-decorated reference names a partition, not a table to rename"
             return TableSwapSuggestion(
                 status=SuggestionAnswerStatus.REFUSED,
@@ -190,8 +196,8 @@ class BigQueryTableReshapeSuggestionMixin:
                 alternatives=(ChangePointFallback.SUPPLY_FIELD,),
             )
 
-        catalog_name = getattr(table, "catalog_name", None)
-        schema_name = getattr(table, "schema_name", None)
+        catalog_name = table.catalog_name
+        schema_name = table.schema_name
         staging = Table(self, staging_name, catalog_name=catalog_name, schema_name=schema_name)
         backup = Table(
             self, request.backup_name, catalog_name=catalog_name, schema_name=schema_name
@@ -340,7 +346,7 @@ class BigQueryTableReshapeSuggestionMixin:
             )
 
         if any(
-            getattr(item, "partition", None) is not None
+            isinstance(item, BigQueryPartitionDecoratedTable) and item.partition is not None
             for item in request.sources + request.targets
         ):
             reason = (
@@ -652,9 +658,10 @@ class BigQueryTableReshapeSuggestionMixin:
 
             for column in declaration.columns:
                 for constraint in column.constraints:
-                    branch = getattr(constraint, "branch", None)
-                    if isinstance(branch, ColumnPrimaryKeyConstraint) and not getattr(
-                        constraint, "not_enforced", False
+                    branch = constraint.branch
+                    if (
+                        isinstance(branch, ColumnPrimaryKeyConstraint)
+                        and not constraint.not_enforced
                     ):
                         reason = (
                             f"column {column.name!r} declares a primary key without "
@@ -675,8 +682,9 @@ class BigQueryTableReshapeSuggestionMixin:
                                 requested, (), {name: reason for name in requested}
                             ),
                         )
-                    if isinstance(branch, ColumnForeignKeyConstraint) and not getattr(
-                        constraint, "not_enforced", False
+                    if (
+                        isinstance(branch, ColumnForeignKeyConstraint)
+                        and not constraint.not_enforced
                     ):
                         reason = (
                             f"column {column.name!r} declares a foreign key without "
@@ -739,10 +747,8 @@ class BigQueryTableReshapeSuggestionMixin:
                         )
 
             for constraint in declaration.table_constraints:
-                branch = getattr(constraint, "branch", None)
-                if isinstance(branch, TablePrimaryKeyConstraint) and not getattr(
-                    constraint, "not_enforced", False
-                ):
+                branch = constraint.branch
+                if isinstance(branch, TablePrimaryKeyConstraint) and not constraint.not_enforced:
                     reason = (
                         "the table declares a primary key without NOT ENFORCED; "
                         "BigQuery's grammar spells only PRIMARY KEY (...) NOT ENFORCED"
@@ -761,9 +767,7 @@ class BigQueryTableReshapeSuggestionMixin:
                             requested, (), {name: reason for name in requested}
                         ),
                     )
-                if isinstance(branch, TableForeignKeyConstraint) and not getattr(
-                    constraint, "not_enforced", False
-                ):
+                if isinstance(branch, TableForeignKeyConstraint) and not constraint.not_enforced:
                     reason = (
                         "the table declares a foreign key without NOT ENFORCED; "
                         "BigQuery's grammar spells only REFERENCES ... NOT ENFORCED"
@@ -792,22 +796,22 @@ class BigQueryTableReshapeSuggestionMixin:
             staging = Table(
                 self,
                 request.staging_names[position],
-                catalog_name=getattr(target, "catalog_name", None),
-                schema_name=getattr(target, "schema_name", None),
+                catalog_name=target.catalog_name,
+                schema_name=target.schema_name,
             )
             staging_tables.append(staging)
 
             chunk_key: Tuple[str, ...] = ()
             for column in declaration.columns:
                 for constraint in column.constraints:
-                    if isinstance(getattr(constraint, "branch", None), ColumnPrimaryKeyConstraint):
+                    if isinstance(constraint.branch, ColumnPrimaryKeyConstraint):
                         chunk_key = (column.name,)
                         break
                 if chunk_key:
                     break
             if not chunk_key:
                 for constraint in declaration.table_constraints:
-                    branch = getattr(constraint, "branch", None)
+                    branch = constraint.branch
                     if isinstance(branch, TablePrimaryKeyConstraint):
                         chunk_key = tuple(branch.columns)
                         break
@@ -818,7 +822,7 @@ class BigQueryTableReshapeSuggestionMixin:
                 table_options = CreateTableOptions(
                     self,
                     or_replace=False,
-                    comment=getattr(declaration.table_options, "comment", None),
+                    comment=declaration.table_options.comment,
                 )
 
             if isinstance(declaration, BigQueryCreateTableStatement):
@@ -950,8 +954,8 @@ class BigQueryTableReshapeSuggestionMixin:
                     backup = Table(
                         self,
                         request.backup_names[0],
-                        catalog_name=getattr(source, "catalog_name", None),
-                        schema_name=getattr(source, "schema_name", None),
+                        catalog_name=source.catalog_name,
+                        schema_name=source.schema_name,
                     )
                     forward.append(
                         AlterTableStatement(
@@ -1040,8 +1044,8 @@ class BigQueryTableReshapeSuggestionMixin:
                 backup = Table(
                     self,
                     request.backup_names[position],
-                    catalog_name=getattr(source, "catalog_name", None),
-                    schema_name=getattr(source, "schema_name", None),
+                    catalog_name=source.catalog_name,
+                    schema_name=source.schema_name,
                 )
                 forward.append(
                     AlterTableStatement(
@@ -1130,8 +1134,8 @@ class BigQueryTableReshapeSuggestionMixin:
                 backup = Table(
                     self,
                     request.backup_names[0],
-                    catalog_name=getattr(source, "catalog_name", None),
-                    schema_name=getattr(source, "schema_name", None),
+                    catalog_name=source.catalog_name,
+                    schema_name=source.schema_name,
                 )
                 forward.append(
                     AlterTableStatement(

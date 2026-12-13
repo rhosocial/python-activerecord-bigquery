@@ -99,7 +99,7 @@ def handle(args):
     """Handle the status subcommand."""
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
 
-    if getattr(args, "is_async", False):
+    if args.is_async:
         asyncio.run(_handle_status_async(args, provider))
     else:
         _handle_status_sync(args, provider)
@@ -162,7 +162,7 @@ def _handle_status_sync(args, provider):
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
     finally:
-        if getattr(backend, "_client", None):
+        if backend._client is not None:
             backend.disconnect()
 
 
@@ -209,7 +209,7 @@ async def _handle_status_async(args, provider):
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
     finally:
-        if getattr(backend, "_client", None):
+        if backend._client is not None:
             await backend.disconnect()
 
 
@@ -218,16 +218,30 @@ async def _handle_status_async(args, provider):
 # ---------------------------------------------------------------------------
 
 
+def _model_dump(obj):
+    """The pydantic-style dump an object declares, or ``None``.
+
+    The attribute is spelled out rather than looked up from a string: an
+    object either declares ``model_dump`` or it does not.
+    """
+    try:
+        dump = obj.model_dump
+    except AttributeError:
+        return None
+    return dump if callable(dump) else None
+
+
 def _serialize_for_output(obj):
     """Serialize an object for JSON/CSV output."""
     if obj is None:
         return None
-    if hasattr(obj, "model_dump"):
+    dump = _model_dump(obj)
+    if dump is not None:
         try:
-            result = obj.model_dump(mode="json")
+            result = dump(mode="json")
             return _serialize_for_output(result)
         except TypeError:
-            result = obj.model_dump()
+            result = dump()
             return _serialize_for_output(result)
     if is_dataclass(obj) and not isinstance(obj, type):
         return {k: _serialize_for_output(v) for k, v in asdict(obj).items()}

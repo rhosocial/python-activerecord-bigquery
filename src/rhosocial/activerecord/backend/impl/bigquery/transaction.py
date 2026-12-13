@@ -33,8 +33,8 @@ class BigQueryTransactionManager:
         dialect = self.connection.dialect
         if dialect.suggest_isolation_levels().verdict(level) != "listed":
             raise UnsupportedIsolationLevelError(
-                getattr(level, "name", str(level)),
-                getattr(dialect, "name", type(dialect).__name__),
+                level.name,
+                dialect.name,
             )
 
     @property
