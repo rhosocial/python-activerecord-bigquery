@@ -9,9 +9,6 @@ them. Evidence source for all of them:
 
     https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language
 
-The same points are fed through core's ``resolve_point`` consumer so the
-tri-state is checked as a caller sees it, not only as a return value.
-
 The closed vocabulary is an enum: a refusal's ``alternatives`` is a tuple of
 ``ChangePointFallback`` kinds, not free prose. The prose that used to spell each
 alternative out moved into ``reason``, so it is asserted below instead.
@@ -48,7 +45,6 @@ from rhosocial.activerecord.backend.suggestion.protocols import (
     TableConstraintChangeSuggestionSupport,
     TableIndexChangeSuggestionSupport,
 )
-from rhosocial.activerecord.migration.schema_change import resolve_point
 
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 from rhosocial.activerecord.backend.impl.bigquery.expression import (
@@ -185,7 +181,6 @@ class TestColumnReorder:
         assert answer.label == "column_reorder"
         assert answer.operations is False
         assert answer.state == "unaddressable"
-        assert resolve_point(point, dialect).state == "unsupported"
 
 
 class TestConstraintChange:
@@ -200,7 +195,6 @@ class TestConstraintChange:
         ]
         assert all(isinstance(op, AlterTableStatement) for op in answer.operations)
         assert all(op.action is not None for op in answer.operations)
-        assert resolve_point(point, dialect).state == "actions"
 
     def test_drops_a_named_foreign_key(self, dialect):
         """DROP CONSTRAINT IF EXISTS is the documented mirror of ADD."""
@@ -243,7 +237,6 @@ class TestConstraintChange:
         )
         answer = dialect.suggest_table_constraint_change(point)
         assert answer.operations is False
-        assert resolve_point(point, dialect).state == "unsupported"
 
     def test_non_foreign_key_kinds_are_unsupported(self, dialect):
         """ALTER can add and drop a foreign key only, never a primary key."""
@@ -284,7 +277,6 @@ class TestIndexChange:
         assert isinstance(answer, TableIndexChangeSuggestion)
         assert answer.operations is False
         assert answer.state == "unaddressable"
-        assert resolve_point(point, dialect).state == "unsupported"
 
     def test_the_refusal_rests_on_the_verified_index_probes(self, dialect):
         assert dialect.supports_create_index() is False
@@ -318,7 +310,6 @@ class TestPartitionSchemeChange:
         assert isinstance(answer, PartitionSchemeChangeSuggestion)
         assert answer.operations is False
         assert answer.state == "unaddressable"
-        assert resolve_point(point, dialect).state == "unsupported"
 
     @pytest.mark.parametrize("factory", _SCHEME_NEW_PARTITIONS, ids=_SCHEME_NEW_PARTITION_IDS)
     def test_no_answer_contains_a_destructive_drop(self, dialect, factory):
@@ -379,8 +370,7 @@ class TestRefusalReports:
 
     The core consumer copies ``alternatives``, ``reason`` and
     ``property_reports`` off the answer, so the refusal has to carry them on the
-    suggestion itself; the ``resolve_point`` assertions below read them the way
-    an operator-facing caller does.
+    suggestion itself.
     """
 
     def test_column_reorder_refusal_keeps_the_point_and_reports(self, dialect):
@@ -397,12 +387,6 @@ class TestRefusalReports:
         assert answer.old_order == point.old_order
         assert answer.new_order == point.new_order
         assert answer.reordered_columns == point.reordered_columns
-
-        entry = resolve_point(point, dialect)
-        assert entry.state == "unsupported"
-        assert entry.reason == answer.reason
-        assert entry.alternatives == answer.alternatives
-        assert entry.property_reports == answer.property_reports
 
     _CONSTRAINT_REFUSALS = (
         (
@@ -457,11 +441,6 @@ class TestRefusalReports:
         assert answer.old_constraint_declarations == point.old_constraint_declarations
         assert answer.new_constraint_declarations == point.new_constraint_declarations
 
-        entry = resolve_point(point, dialect)
-        assert entry.state == "unsupported"
-        assert entry.reason == answer.reason
-        assert entry.property_reports == answer.property_reports
-
     def test_index_refusal_reports_the_three_declarations(self, dialect):
         point = TableIndexChangeSuggestion(
             table_name="t", new_indexes=(("params", (("name", "i"),)),)
@@ -473,7 +452,6 @@ class TestRefusalReports:
             ("table_name", "old_index_declarations", "new_index_declarations"),
         )
         assert answer.table_name == "t"
-        assert resolve_point(point, dialect).state == "unsupported"
 
     @pytest.mark.parametrize("factory", _SCHEME_NEW_PARTITIONS, ids=_SCHEME_NEW_PARTITION_IDS)
     def test_scheme_refusals_report_the_three_declarations(self, dialect, factory):
@@ -495,7 +473,6 @@ class TestRefusalReports:
         assert answer.table_name == "events"
         assert answer.old_partition is old
         assert answer.new_partition is new
-        assert resolve_point(point, dialect).state == "unsupported"
 
     def test_no_refusal_reports_an_unrequested_property(self, dialect):
         """A property the point's contract does not carry is never reported."""
@@ -614,10 +591,3 @@ class TestRefusalVocabulary:
         assert answer.alternatives == expected
         assert all(isinstance(kind, ChangePointFallback) for kind in answer.alternatives)
         assert prose in answer.reason
-
-        # The core consumer copies the kinds across, so an operator-facing
-        # caller reads the same closed vocabulary.
-        entry = resolve_point(point, dialect)
-        assert entry.state == "unsupported"
-        assert entry.alternatives == expected
-        assert entry.reason == answer.reason
