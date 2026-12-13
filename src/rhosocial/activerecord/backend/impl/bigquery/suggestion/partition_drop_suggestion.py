@@ -8,10 +8,10 @@ deleting the rows it holds, and the declaration itself is part of the table.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionDropRequest,
     PartitionDropSuggestion,
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -21,7 +21,7 @@ __all__ = ["BigQueryPartitionDropSuggestionMixin"]
 class BigQueryPartitionDropSuggestionMixin:
     """Refuse explicit partition removal; delete or expire the rows instead."""
 
-    def suggest_partition_drop(self, request: PartitionRequest) -> PartitionDropSuggestion:
+    def suggest_partition_drop(self, request: PartitionDropRequest) -> PartitionDropSuggestion:
         return _refused(
             request,
             PartitionDropSuggestion,

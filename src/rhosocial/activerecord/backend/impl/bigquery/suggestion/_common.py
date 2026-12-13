@@ -34,11 +34,16 @@ def _valued(
     reasons: Any = None,
 ) -> Any:
     """Build one operation's satisfied, valued answer."""
+    report_reasons = {
+        name: "BigQuery cannot honour this property for the requested operation"
+        for name in request.requested
+    }
+    report_reasons.update(reasons or {})
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.VALUED,
         operations=tuple(operations),
-        property_reports=partition_property_reports(request.requested, honoured, reasons),
+        property_reports=partition_property_reports(request.requested, honoured, report_reasons),
     )
 
 
@@ -49,10 +54,15 @@ def _no_action(
     reasons: Any = None,
 ) -> Any:
     """Build a satisfied answer for which no statement is necessary."""
+    report_reasons = {
+        name: "BigQuery cannot honour this property for the requested operation"
+        for name in request.requested
+    }
+    report_reasons.update(reasons or {})
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSENT,
-        property_reports=partition_property_reports(request.requested, honoured, reasons),
+        property_reports=partition_property_reports(request.requested, honoured, report_reasons),
     )
 
 

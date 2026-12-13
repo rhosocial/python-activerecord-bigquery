@@ -9,10 +9,10 @@ declares the partitioning in the first place.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionAddRequest,
     PartitionAddSuggestion,
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -22,15 +22,13 @@ __all__ = ["BigQueryPartitionAddSuggestionMixin"]
 class BigQueryPartitionAddSuggestionMixin:
     """Refuse explicit partition addition; partitions appear with their rows."""
 
-    def suggest_partition_add(self, request: PartitionRequest) -> PartitionAddSuggestion:
+    def suggest_partition_add(self, request: PartitionAddRequest) -> PartitionAddSuggestion:
         return _refused(
             request,
             PartitionAddSuggestion,
             alternatives=(PartitionOperation.BUILD,),
             reasons={
                 PartitionProperty.TABLE: "BigQuery has no ADD PARTITION statement",
-                PartitionProperty.DEFINITIONS: (
-                    "there is no add to declare definitions in"
-                ),
+                PartitionProperty.DEFINITIONS: ("there is no add to declare definitions in"),
             },
         )

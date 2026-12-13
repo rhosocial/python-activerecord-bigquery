@@ -15,33 +15,64 @@ honoured and why not. A property the caller never asked about is never
 reported.
 """
 
+from dataclasses import fields, is_dataclass
+
 import pytest
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.statements import DropTableStatement
 from rhosocial.activerecord.backend.suggestion import (
-    CreateTableRequest,
-    DropTableRequest,
+    PartitionAddRequest,
+    PartitionAddSuggestion,
+    PartitionBuildRequest,
+    PartitionBuildSuggestion,
+    PartitionDropRequest,
+    PartitionDropSuggestion,
+    PartitionMergeRequest,
+    PartitionMergeSuggestion,
     PartitionOperation,
     PartitionProperty,
     PartitionPropertyReport,
-    PartitionRequest,
+    PartitionRemovePartitioningRequest,
+    PartitionRemovePartitioningSuggestion,
+    PartitionRetentionRequest,
+    PartitionRetentionSuggestion,
+    PartitionSplitRequest,
+    PartitionSplitSuggestion,
     PartitionStrategy,
+    PartitionTableDropRequest,
+    PartitionTableDropSuggestion,
+    PartitionTruncateRequest,
     SuggestionAnswerStatus,
     SuggestionValueState,
+    resolve_partition_suggestion,
 )
 from rhosocial.activerecord.backend.suggestion.protocols import (
-    CreateTableSuggestionSupport,
-    DropTableSuggestionSupport,
     PartitionAddSuggestionSupport,
+    PartitionAnalyzeSuggestionSupport,
+    PartitionAttachSuggestionSupport,
     PartitionBuildSuggestionSupport,
+    PartitionCheckSuggestionSupport,
     PartitionCoalesceSuggestionSupport,
+    PartitionDetachSuggestionSupport,
     PartitionDropSuggestionSupport,
     PartitionExchangeSuggestionSupport,
     PartitionMergeSuggestionSupport,
+    PartitionMoveSuggestionSupport,
+    PartitionOptimizeSuggestionSupport,
+    PartitionRebuildSuggestionSupport,
     PartitionRemovePartitioningSuggestionSupport,
+    PartitionRepairSuggestionSupport,
     PartitionRetentionSuggestionSupport,
     PartitionSplitSuggestionSupport,
+    PartitionSubAddSuggestionSupport,
+    PartitionSubCoalesceSuggestionSupport,
+    PartitionSubDropSuggestionSupport,
+    PartitionSubExchangeSuggestionSupport,
+    PartitionSubMergeSuggestionSupport,
+    PartitionSubMoveSuggestionSupport,
+    PartitionSubSplitSuggestionSupport,
     PartitionTableDropSuggestionSupport,
+    PartitionTruncateSuggestionSupport,
 )
 
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
@@ -62,51 +93,125 @@ BUILD_REQUESTED = (
     PartitionProperty.DEFINITIONS,
 )
 
-#: intent, method, protocol, the request properties that intent asks about.
+#: The eight operations this backend answers, with their protocol and value.
+IMPLEMENTED = [
+    ("build", PartitionBuildSuggestionSupport, PartitionBuildSuggestion),
+    ("add", PartitionAddSuggestionSupport, PartitionAddSuggestion),
+    ("drop", PartitionDropSuggestionSupport, PartitionDropSuggestion),
+    ("retention", PartitionRetentionSuggestionSupport, PartitionRetentionSuggestion),
+    ("table_drop", PartitionTableDropSuggestionSupport, PartitionTableDropSuggestion),
+    (
+        "remove_partitioning",
+        PartitionRemovePartitioningSuggestionSupport,
+        PartitionRemovePartitioningSuggestion,
+    ),
+    ("split", PartitionSplitSuggestionSupport, PartitionSplitSuggestion),
+    ("merge", PartitionMergeSuggestionSupport, PartitionMergeSuggestion),
+]
+
+#: The eighteen operations BigQuery does not answer at all.
+SKIPPED_PROTOCOLS = (
+    PartitionTruncateSuggestionSupport,
+    PartitionDetachSuggestionSupport,
+    PartitionAttachSuggestionSupport,
+    PartitionExchangeSuggestionSupport,
+    PartitionCoalesceSuggestionSupport,
+    PartitionMoveSuggestionSupport,
+    PartitionAnalyzeSuggestionSupport,
+    PartitionCheckSuggestionSupport,
+    PartitionOptimizeSuggestionSupport,
+    PartitionRebuildSuggestionSupport,
+    PartitionRepairSuggestionSupport,
+    PartitionSubAddSuggestionSupport,
+    PartitionSubDropSuggestionSupport,
+    PartitionSubSplitSuggestionSupport,
+    PartitionSubMergeSuggestionSupport,
+    PartitionSubMoveSuggestionSupport,
+    PartitionSubExchangeSuggestionSupport,
+    PartitionSubCoalesceSuggestionSupport,
+)
+
+#: intent, call, protocol, request, value class, expected alternatives.
 UNSUPPORTED = [
     (
         "add",
-        "suggest_partition_add",
+        BigQueryDialect.suggest_partition_add,
         PartitionAddSuggestionSupport,
-        (PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+        PartitionAddRequest(
+            PartitionStrategy.RANGE,
+            requested=(PartitionProperty.TABLE, PartitionProperty.DEFINITIONS),
+        ),
+        PartitionAddSuggestion,
+        (PartitionOperation.BUILD,),
     ),
     (
         "drop",
-        "suggest_partition_drop",
+        BigQueryDialect.suggest_partition_drop,
         PartitionDropSuggestionSupport,
-        (PartitionProperty.TABLE, PartitionProperty.NAMES),
+        PartitionDropRequest(
+            PartitionStrategy.RANGE,
+            requested=(PartitionProperty.TABLE, PartitionProperty.NAMES),
+        ),
+        PartitionDropSuggestion,
+        (PartitionOperation.BUILD,),
     ),
     (
         "retention",
-        "suggest_partition_retention",
+        BigQueryDialect.suggest_partition_retention,
         PartitionRetentionSuggestionSupport,
-        (PartitionProperty.STRATEGY, PartitionProperty.CUTOFF, PartitionProperty.TABLE),
+        PartitionRetentionRequest(
+            PartitionStrategy.RANGE,
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.CUTOFF,
+                PartitionProperty.TABLE,
+            ),
+        ),
+        PartitionRetentionSuggestion,
+        (PartitionOperation.DROP,),
     ),
     (
         "remove_partitioning",
-        "suggest_partition_remove_partitioning",
+        BigQueryDialect.suggest_partition_remove_partitioning,
         PartitionRemovePartitioningSuggestionSupport,
-        (PartitionProperty.TABLE,),
+        PartitionRemovePartitioningRequest(
+            PartitionStrategy.RANGE, requested=(PartitionProperty.TABLE,)
+        ),
+        PartitionRemovePartitioningSuggestion,
+        (PartitionOperation.REBUILD,),
     ),
     (
         "split",
-        "suggest_partition_split",
+        BigQueryDialect.suggest_partition_split,
         PartitionSplitSuggestionSupport,
-        (PartitionProperty.TABLE, PartitionProperty.SOURCE, PartitionProperty.TARGET),
+        PartitionSplitRequest(
+            PartitionStrategy.RANGE,
+            requested=(
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
+        ),
+        PartitionSplitSuggestion,
+        (PartitionOperation.BUILD,),
     ),
     (
         "merge",
-        "suggest_partition_merge",
+        BigQueryDialect.suggest_partition_merge,
         PartitionMergeSuggestionSupport,
-        (PartitionProperty.STRATEGY,),
+        PartitionMergeRequest(
+            PartitionStrategy.RANGE,
+            requested=(
+                PartitionProperty.STRATEGY,
+                PartitionProperty.TABLE,
+                PartitionProperty.SOURCE,
+                PartitionProperty.TARGET,
+            ),
+        ),
+        PartitionMergeSuggestion,
+        (PartitionOperation.BUILD,),
     ),
 ]
-
-
-def _unsupported_request(intent, requested):
-    return getattr(PartitionRequest, f"for_{intent}")(
-        PartitionStrategy.RANGE, requested=requested
-    )
 
 
 def _reports(suggestion):
@@ -118,65 +223,67 @@ def _names(suggestion):
 
 
 def test_every_implemented_protocol_is_satisfied(dialect):
-    for protocol in (
-        CreateTableSuggestionSupport,
-        DropTableSuggestionSupport,
-        PartitionBuildSuggestionSupport,
-        PartitionAddSuggestionSupport,
-        PartitionDropSuggestionSupport,
-        PartitionRetentionSuggestionSupport,
-        PartitionTableDropSuggestionSupport,
-        PartitionRemovePartitioningSuggestionSupport,
-        PartitionSplitSuggestionSupport,
-        PartitionMergeSuggestionSupport,
-    ):
+    for _intent, protocol, _value in IMPLEMENTED:
         assert isinstance(dialect, protocol)
 
 
-def test_unsupported_operations_are_structurally_absent(dialect):
+def test_skipped_operations_are_structurally_absent(dialect):
     """No refusal is manufactured for an operation BigQuery never answers."""
-    for protocol in (
-        PartitionCoalesceSuggestionSupport,
-        PartitionExchangeSuggestionSupport,
-    ):
+    for protocol in SKIPPED_PROTOCOLS:
         assert not isinstance(dialect, protocol)
 
 
-def test_create_table_absorbs_a_table_reference(dialect):
-    answer = dialect.suggest_create_table(
-        CreateTableRequest(
-            table=Table(dialect, "events"), requested=(PartitionProperty.TABLE,)
-        )
+def test_the_operation_family_has_no_group_method(dialect):
+    """The retired family entry point must not come back."""
+    assert "suggest_partition_maintenance" not in dir(dialect)
+
+
+def test_every_value_class_is_a_frozen_five_field_dataclass():
+    for _intent, _protocol, value_class in IMPLEMENTED:
+        assert is_dataclass(value_class)
+        assert value_class.__dataclass_params__.frozen is True
+        assert [item.name for item in fields(value_class)] == [
+            "status",
+            "state",
+            "operations",
+            "alternatives",
+            "property_reports",
+        ]
+
+
+def test_every_implemented_operation_resolves_to_its_value(dialect):
+    requests = {
+        "build": PartitionBuildRequest(
+            PartitionStrategy.EXPRESSION,
+            definitions=["DATE(ts)"],
+            cluster_keys=["a"],
+        ),
+        "add": PartitionAddRequest(PartitionStrategy.RANGE),
+        "drop": PartitionDropRequest(PartitionStrategy.RANGE),
+        "retention": PartitionRetentionRequest(PartitionStrategy.RANGE),
+        "table_drop": PartitionTableDropRequest(
+            PartitionStrategy.RANGE, table=Table(dialect, "events")
+        ),
+        "remove_partitioning": PartitionRemovePartitioningRequest(PartitionStrategy.RANGE),
+        "split": PartitionSplitRequest(PartitionStrategy.RANGE),
+        "merge": PartitionMergeRequest(PartitionStrategy.RANGE),
+    }
+    for intent, _protocol, value_class in IMPLEMENTED:
+        resolution = resolve_partition_suggestion(dialect, requests[intent])
+        assert resolution.implemented is True
+        assert isinstance(resolution.answer, value_class)
+
+
+def test_a_skipped_operation_resolves_structurally(dialect):
+    resolution = resolve_partition_suggestion(
+        dialect, PartitionTruncateRequest(PartitionStrategy.RANGE)
     )
-    assert answer.status is SuggestionAnswerStatus.SATISFIED
-    assert answer.state is SuggestionValueState.ABSORBED
-    assert answer.inline is True
-    assert answer.transactional_ddl is False
-
-
-def test_create_table_needs_a_table_reference(dialect):
-    answer = dialect.suggest_create_table(
-        CreateTableRequest(requested=(PartitionProperty.TABLE,))
-    )
-    assert answer.status is SuggestionAnswerStatus.REFUSED
-    assert answer.state is SuggestionValueState.ABSENT
-    assert answer.property_reports[0].honoured is False
-
-
-def test_drop_table_renders_one_statement(dialect):
-    answer = dialect.suggest_drop_table(
-        DropTableRequest(
-            table=Table(dialect, "events"), requested=(PartitionProperty.TABLE,)
-        )
-    )
-    assert answer.state is SuggestionValueState.VALUED
-    assert len(answer.statements) == 1
-    assert isinstance(answer.statements[0], DropTableStatement)
-    assert answer.statements[0].to_sql()[0] == "DROP TABLE `events`"
+    assert resolution.implemented is False
+    assert resolution.answer is None
 
 
 def test_build_suggests_the_proprietary_partition_clause(dialect):
-    request = PartitionRequest.for_build(
+    request = PartitionBuildRequest(
         PartitionStrategy.EXPRESSION,
         cluster_keys=["a", "b"],
         definitions=["DATE(ts)"],
@@ -190,9 +297,7 @@ def test_build_suggests_the_proprietary_partition_clause(dialect):
 
 
 def test_build_without_plan_data_is_refused(dialect):
-    request = PartitionRequest.for_build(
-        PartitionStrategy.EXPRESSION, requested=BUILD_REQUESTED
-    )
+    request = PartitionBuildRequest(PartitionStrategy.EXPRESSION, requested=BUILD_REQUESTED)
     suggestion = dialect.suggest_partition_build(request)
     assert suggestion.status is SuggestionAnswerStatus.REFUSED
     assert suggestion.state is SuggestionValueState.ABSENT
@@ -202,7 +307,7 @@ def test_build_without_plan_data_is_refused(dialect):
 
 
 def test_build_reports_every_requested_property(dialect):
-    request = PartitionRequest.for_build(
+    request = PartitionBuildRequest(
         PartitionStrategy.EXPRESSION,
         cluster_keys=["a", "b"],
         definitions=["DATE(ts)"],
@@ -217,10 +322,32 @@ def test_build_reports_every_requested_property(dialect):
     assert all(isinstance(report, PartitionPropertyReport) for report in _reports(suggestion))
     assert all(report.honoured for report in _reports(suggestion))
     assert all(report.reason == "" for report in _reports(suggestion))
+    assert suggestion.reports_cover(request.requested)
+
+
+def test_build_default_request_is_fully_reported(dialect):
+    """The default set asks for COUNT too; it is reported and explained."""
+    request = PartitionBuildRequest(
+        PartitionStrategy.EXPRESSION,
+        definitions=["DATE(ts)"],
+        cluster_keys=["a"],
+    )
+    suggestion = dialect.suggest_partition_build(request)
+    assert request.requested == (
+        PartitionProperty.STRATEGY,
+        PartitionProperty.KEYS,
+        PartitionProperty.DEFINITIONS,
+        PartitionProperty.COUNT,
+    )
+    assert suggestion.reports_cover(request.requested)
+    count = [report for report in _reports(suggestion) if report.name is PartitionProperty.COUNT]
+    assert len(count) == 1
+    assert count[0].honoured is False
+    assert count[0].reason
 
 
 def test_build_with_clustering_only_honours_the_keys(dialect):
-    request = PartitionRequest.for_build(
+    request = PartitionBuildRequest(
         PartitionStrategy.EXPRESSION, cluster_keys=["a"], requested=BUILD_REQUESTED
     )
     suggestion = dialect.suggest_partition_build(request)
@@ -236,7 +363,7 @@ def test_build_with_clustering_only_honours_the_keys(dialect):
 
 
 def test_build_with_a_partition_expression_only_refuses_the_keys(dialect):
-    request = PartitionRequest.for_build(
+    request = PartitionBuildRequest(
         PartitionStrategy.EXPRESSION,
         definitions=["DATE(ts)"],
         requested=BUILD_REQUESTED,
@@ -256,7 +383,7 @@ def test_build_reads_clustering_from_cluster_keys_only(dialect):
     only ``keys`` has declared no clustering columns and the ``keys`` property
     stays unhonoured instead of being read off the wrong field.
     """
-    request = PartitionRequest.for_build(
+    request = PartitionBuildRequest(
         PartitionStrategy.EXPRESSION,
         keys=["a", "b"],
         definitions=["DATE(ts)"],
@@ -271,9 +398,7 @@ def test_build_reads_clustering_from_cluster_keys_only(dialect):
 
 
 def test_table_drop_suggests_drop_table(dialect):
-    request = PartitionRequest.for_table_drop(
-        PartitionStrategy.RANGE, table=Table(dialect, "events")
-    )
+    request = PartitionTableDropRequest(PartitionStrategy.RANGE, table=Table(dialect, "events"))
     suggestion = dialect.suggest_partition_table_drop(request)
     assert suggestion.state is SuggestionValueState.VALUED
     assert len(suggestion.operations) == 1
@@ -285,7 +410,7 @@ def test_table_drop_suggests_drop_table(dialect):
 
 
 def test_table_drop_without_a_table_is_refused(dialect):
-    request = PartitionRequest.for_table_drop(PartitionStrategy.RANGE)
+    request = PartitionTableDropRequest(PartitionStrategy.RANGE)
     suggestion = dialect.suggest_partition_table_drop(request)
     assert suggestion.status is SuggestionAnswerStatus.REFUSED
     assert suggestion.state is SuggestionValueState.ABSENT
@@ -297,39 +422,23 @@ def test_table_drop_without_a_table_is_refused(dialect):
 
 
 @pytest.mark.parametrize(
-    "intent,method,protocol,requested", UNSUPPORTED, ids=[u[0] for u in UNSUPPORTED]
+    "intent,call,protocol,partition_request,value_class,alternatives",
+    UNSUPPORTED,
+    ids=[item[0] for item in UNSUPPORTED],
 )
-def test_unsupported_intents_are_explicit(dialect, intent, method, protocol, requested):
-    suggestion = getattr(dialect, method)(_unsupported_request(intent, requested))
+def test_unsupported_intents_are_explicit(
+    dialect, intent, call, protocol, partition_request, value_class, alternatives
+):
+    suggestion = call(dialect, partition_request)
     assert isinstance(dialect, protocol)
+    assert isinstance(suggestion, value_class)
     assert suggestion.status is SuggestionAnswerStatus.REFUSED
     assert suggestion.state is SuggestionValueState.ABSENT
     assert suggestion.operations == ()
-    assert suggestion.alternatives
-    assert all(
-        isinstance(item, PartitionOperation) for item in suggestion.alternatives
-    )
-    assert _names(suggestion) == list(requested)
+    assert suggestion.alternatives == alternatives
+    assert all(isinstance(item, PartitionOperation) for item in suggestion.alternatives)
+    assert _names(suggestion) == list(partition_request.requested)
     assert all(isinstance(report, PartitionPropertyReport) for report in _reports(suggestion))
     assert all(report.honoured is False for report in _reports(suggestion))
     assert all(report.reason for report in _reports(suggestion))
-
-
-@pytest.mark.parametrize(
-    "intent,method,protocol,requested", UNSUPPORTED, ids=[u[0] for u in UNSUPPORTED]
-)
-def test_no_intent_is_silently_no_action(dialect, intent, method, protocol, requested):
-    suggestion = getattr(dialect, method)(_unsupported_request(intent, requested))
-    assert suggestion.state is not SuggestionValueState.ABSENT or suggestion.status is (
-        SuggestionAnswerStatus.REFUSED
-    )
-
-
-@pytest.mark.parametrize(
-    "intent,method,protocol,requested", UNSUPPORTED, ids=[u[0] for u in UNSUPPORTED]
-)
-def test_no_unrequested_property_is_reported(dialect, intent, method, protocol, requested):
-    suggestion = getattr(dialect, method)(_unsupported_request(intent, requested))
-    reported = [report.name for report in _reports(suggestion)]
-    assert len(reported) == len(set(reported))
-    assert set(reported) == set(requested)
+    assert suggestion.reports_cover(partition_request.requested)

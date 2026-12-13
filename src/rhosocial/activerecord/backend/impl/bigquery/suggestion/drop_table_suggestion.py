@@ -42,9 +42,9 @@ class BigQueryDropTableSuggestionMixin:
 
     def suggest_drop_table(self, request) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
-        # PartitionRequest: that request carries only the table reference and
-        # the requested properties, so the DROP TABLE facts are read from a
-        # DropTableRequest and defaulted for the partition one.
+        # PartitionTableDropRequest: that request carries only the table
+        # reference and the requested properties, so the DROP TABLE facts are
+        # read from a DropTableRequest and defaulted for the partition one.
         table = request.table
         if isinstance(request, DropTableRequest):
             if_exists = request.if_exists

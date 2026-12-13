@@ -10,7 +10,7 @@ from __future__ import annotations
 from ....suggestion import (
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
+    PartitionRetentionRequest,
     PartitionRetentionSuggestion,
 )
 from ._common import _refused
@@ -22,7 +22,7 @@ class BigQueryPartitionRetentionSuggestionMixin:
     """Refuse partition-level retention DDL; it is a table option."""
 
     def suggest_partition_retention(
-        self, request: PartitionRequest
+        self, request: PartitionRetentionRequest
     ) -> PartitionRetentionSuggestion:
         return _refused(
             request,

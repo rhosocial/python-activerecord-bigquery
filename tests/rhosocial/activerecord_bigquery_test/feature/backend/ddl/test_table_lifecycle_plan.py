@@ -6,7 +6,6 @@ Offline only: the dialect is built directly and no connection is opened.
 
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.types import IntegerType
-from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 from rhosocial.activerecord.backend.suggestion import (
     CommentShape,
     CreateTableProperty,
@@ -17,12 +16,14 @@ from rhosocial.activerecord.backend.suggestion import (
     GeneratedKeyRequest,
     GeneratedMechanism,
     IndexShape,
-    PartitionRequest,
+    PartitionBuildRequest,
     PartitionStrategy,
     SequenceDisposition,
     TableAdvisory,
     TableStepRole,
 )
+
+from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 
 
 def _dialect():
@@ -74,7 +75,7 @@ class TestCreatePlan:
         answer = dialect.suggest_create_table(
             CreateTableRequest(
                 table=_table(dialect),
-                partition=PartitionRequest.for_build(PartitionStrategy.RANGE),
+                partition=PartitionBuildRequest(PartitionStrategy.RANGE),
                 requested=(CreateTableProperty.PARTITION,),
             )
         )

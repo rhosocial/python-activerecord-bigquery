@@ -8,10 +8,10 @@ into one partition by recreating the table.
 from __future__ import annotations
 
 from ....suggestion import (
+    PartitionMergeRequest,
     PartitionMergeSuggestion,
     PartitionOperation,
     PartitionProperty,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -21,14 +21,12 @@ __all__ = ["BigQueryPartitionMergeSuggestionMixin"]
 class BigQueryPartitionMergeSuggestionMixin:
     """Refuse merging partitions by DDL."""
 
-    def suggest_partition_merge(self, request: PartitionRequest) -> PartitionMergeSuggestion:
+    def suggest_partition_merge(self, request: PartitionMergeRequest) -> PartitionMergeSuggestion:
         return _refused(
             request,
             PartitionMergeSuggestion,
             alternatives=(PartitionOperation.BUILD,),
             reasons={
-                PartitionProperty.STRATEGY: (
-                    "BigQuery has no MERGE PARTITIONS statement"
-                ),
+                PartitionProperty.STRATEGY: ("BigQuery has no MERGE PARTITIONS statement"),
             },
         )

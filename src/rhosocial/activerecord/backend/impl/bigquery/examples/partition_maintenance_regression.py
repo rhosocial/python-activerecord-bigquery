@@ -50,9 +50,11 @@ from rhosocial.activerecord.backend.suggestion import (
     DropTableRequest,
     GeneratedKeyRequest,
     IndexShape,
+    PartitionBuildRequest,
+    PartitionDropRequest,
     PartitionProperty,
-    PartitionRequest,
     PartitionStrategy,
+    PartitionTableDropRequest,
     PrimaryKeyShape,
 )
 
@@ -181,7 +183,7 @@ def _create_walkthrough(dialect) -> None:
             table_text="events",
             column_texts=("when the event happened",),
         ),
-        partition=PartitionRequest.for_build(
+        partition=PartitionBuildRequest(
             PartitionStrategy.RANGE,
             definitions=("DATE_TRUNC(created_at, MONTH)",),
             cluster_keys=("id",),
@@ -257,7 +259,7 @@ def _partition_snapshot(dialect) -> None:
     _print_partition_answer(
         "partition build",
         dialect.suggest_partition_build(
-            PartitionRequest.for_build(
+            PartitionBuildRequest(
                 PartitionStrategy.RANGE,
                 definitions=("DATE_TRUNC(created_at, MONTH)",),
                 cluster_keys=("id",),
@@ -272,7 +274,7 @@ def _partition_snapshot(dialect) -> None:
     _print_partition_answer(
         "partition drop",
         dialect.suggest_partition_drop(
-            PartitionRequest.for_drop(
+            PartitionDropRequest(
                 PartitionStrategy.RANGE,
                 table=_table(dialect),
                 names=("p2026_01",),
@@ -283,7 +285,7 @@ def _partition_snapshot(dialect) -> None:
     _print_partition_answer(
         "partition table drop",
         dialect.suggest_partition_table_drop(
-            PartitionRequest.for_table_drop(PartitionStrategy.RANGE, table=_table(dialect))
+            PartitionTableDropRequest(PartitionStrategy.RANGE, table=_table(dialect))
         ),
     )
 

@@ -11,7 +11,11 @@ separate arguments.
 
 from __future__ import annotations
 
-from ....suggestion import PartitionBuildSuggestion, PartitionProperty, PartitionRequest
+from ....suggestion import (
+    PartitionBuildRequest,
+    PartitionBuildSuggestion,
+    PartitionProperty,
+)
 from ._common import _refused, _valued
 
 __all__ = ["BigQueryPartitionBuildSuggestionMixin"]
@@ -20,7 +24,7 @@ __all__ = ["BigQueryPartitionBuildSuggestionMixin"]
 class BigQueryPartitionBuildSuggestionMixin:
     """Suggest the table-level PARTITION BY / CLUSTER BY clause at CREATE time."""
 
-    def suggest_partition_build(self, request: PartitionRequest) -> PartitionBuildSuggestion:
+    def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         """Suggest the table-level PARTITION BY / CLUSTER BY clause.
 
         The partitioning strategy carried by ``request.strategy`` is rendered
@@ -46,7 +50,9 @@ class BigQueryPartitionBuildSuggestionMixin:
             )
         clause = BigQueryTablePartitionByClause(self, partition_expression, cluster_by)
         honoured = []
-        reasons = {}
+        reasons = {
+            PartitionProperty.COUNT: ("BigQuery's PARTITION BY does not declare a partition count"),
+        }
         if partition_expression is not None:
             honoured.extend((PartitionProperty.STRATEGY, PartitionProperty.DEFINITIONS))
         else:

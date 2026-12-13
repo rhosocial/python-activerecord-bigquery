@@ -10,8 +10,8 @@ from __future__ import annotations
 from ....suggestion import (
     PartitionOperation,
     PartitionProperty,
+    PartitionRemovePartitioningRequest,
     PartitionRemovePartitioningSuggestion,
-    PartitionRequest,
 )
 from ._common import _refused
 
@@ -22,7 +22,7 @@ class BigQueryPartitionRemovePartitioningSuggestionMixin:
     """Refuse in-place removal; the table has to be recreated."""
 
     def suggest_partition_remove_partitioning(
-        self, request: PartitionRequest
+        self, request: PartitionRemovePartitioningRequest
     ) -> PartitionRemovePartitioningSuggestion:
         return _refused(
             request,
