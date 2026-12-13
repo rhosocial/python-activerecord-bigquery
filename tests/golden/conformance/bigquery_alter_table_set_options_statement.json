@@ -1,0 +1,1 @@
+{"kind":"bigquery_alter_table_set_options_statement","params":{"table":{"kind":"column","params":{"name":"x","table":null,"alias":null,"schema_name":null,"name_need_quote":true,"alias_need_quote":true,"schema_need_quote":true,"table_need_quote":true}},"options":null,"if_exists":false}}

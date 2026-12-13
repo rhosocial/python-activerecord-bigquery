@@ -35,22 +35,40 @@ import json
 from typing import Optional
 
 import pytest
-
-from rhosocial.activerecord.backend.impl.bigquery.cli import introspect as introspect_cli
-from rhosocial.activerecord.backend.impl.bigquery.cli import output as output_mod
-from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
-from rhosocial.activerecord.backend.impl.bigquery.mixins import (
-    introspection as mixins_introspection,
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+from rhosocial.activerecord.backend.dialect.protocols import (
+    DataProfileIntrospectionSupport,
+    DdlExtractionIntrospectionSupport,
+    OperationalStatsIntrospectionSupport,
+    StructureIntrospectionSupport,
 )
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnDataProfile,
     ColumnValueFrequency,
     JoinCoverage,
+    PartitionBound,
+    PartitionScheme,
+    PartitionState,
     TableType,
 )
+
+from rhosocial.activerecord.backend.impl.bigquery.cli import introspect as introspect_cli
+from rhosocial.activerecord.backend.impl.bigquery.cli import output as output_mod
+from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 from rhosocial.activerecord.backend.impl.bigquery.introspection.types import (
     BigQueryRoutineInfo,
 )
+from rhosocial.activerecord.backend.impl.bigquery.mixins import (
+    introspection as mixins_introspection,
+)
+from support.rich_env import no_rich
+
+#: Every assertion here is about what the CLI asked and what it reported -- the
+#: method a family reaches, the arguments that arrived, the row it printed. That
+#: is the JSON deliverable of the no-rich run; with rich the default ``-o table``
+#: replaces the text, and the rendering itself is smoked in
+#: ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 #: The eight families this change wires, and the switch that gates each.
 #: The dialect declares three of them; the rest it declines, and the refusal
@@ -85,6 +103,65 @@ ROW_FAMILIES = (
 #: listings: the project-level database question, the routines family and
 #: this engine's own partitions view. None is declined, so none is a refusal.
 CATALOGUE_FAMILIES = ("database", "routines", "partitions")
+
+#: The introspection probes this CLI gates on, classified by the core
+#: protocol family that now owns each. Core split the single
+#: ``IntrospectionSupport`` into four families, so a switch's family is what
+#: decides which CLI families ask the same question and which are declined
+#: for the same reason. The three backend-specific switches --
+#: ``supports_dataset_introspection``, ``supports_routine_introspection`` and
+#: ``supports_partition_metadata_introspection`` -- belong to no core family
+#: and are deliberately absent here.
+GATED_PROBE_FAMILIES = {
+    "supports_table_introspection": StructureIntrospectionSupport,
+    "supports_view_introspection": StructureIntrospectionSupport,
+    "supports_column_introspection": StructureIntrospectionSupport,
+    "supports_database_info": StructureIntrospectionSupport,
+    "supports_unused_indexes_detection": OperationalStatsIntrospectionSupport,
+    "supports_table_stats": OperationalStatsIntrospectionSupport,
+    "supports_runtime_stats": OperationalStatsIntrospectionSupport,
+    "supports_index_stats": OperationalStatsIntrospectionSupport,
+    "supports_object_dependencies": OperationalStatsIntrospectionSupport,
+    "supports_column_data_profile": DataProfileIntrospectionSupport,
+    "supports_column_value_sample": DataProfileIntrospectionSupport,
+    "supports_join_coverage": DataProfileIntrospectionSupport,
+}
+
+#: Each family's answers on this dialect, member by member. The positive set
+#: is implemented and answers True; the negative set is declined and answers
+#: False. Operational statistics and DDL extraction are declined as whole
+#: families -- INFORMATION_SCHEMA has no counters and BigQuery keeps no
+#: retrieval text -- so their negative entries carry the refusal the
+#: formatters raise, asserted by ``TestTheIntrospectionProtocolFamilies``.
+FAMILY_ANSWERS = {
+    StructureIntrospectionSupport: {
+        "supports_database_info": True,
+        "supports_table_introspection": True,
+        "supports_column_introspection": True,
+        "supports_view_introspection": True,
+        "supports_table_storage_introspection": True,
+        "supports_index_introspection": False,
+        "supports_foreign_key_introspection": False,
+        "supports_trigger_introspection": False,
+        "supports_extensions": False,
+    },
+    OperationalStatsIntrospectionSupport: {
+        "supports_runtime_stats": False,
+        "supports_index_stats": False,
+        "supports_table_stats": False,
+        "supports_unused_indexes_detection": False,
+        "supports_object_dependencies": False,
+    },
+    DataProfileIntrospectionSupport: {
+        "supports_column_data_profile": True,
+        "supports_column_value_sample": True,
+        "supports_join_coverage": True,
+    },
+    DdlExtractionIntrospectionSupport: {
+        "supports_ddl_extraction": False,
+        "supports_ddl_extraction_native": False,
+    },
+}
 
 
 class _RecordingIntrospector:
@@ -126,7 +203,7 @@ def _args(command: str, name: Optional[str] = None, **overrides) -> argparse.Nam
         command=command,
         name=name,
         dataset="my_dataset",
-        use_async=False,
+        is_async=False,
         include_system=False,
         column=None,
         right_table=None,
@@ -268,9 +345,7 @@ class TestTheNameRuleTable:
 
     @pytest.mark.parametrize(
         "command",
-        sorted(
-            k for k, rule in introspect_cli._NAME_RULE.items() if rule == "forbidden"
-        ),
+        sorted(k for k, rule in introspect_cli._NAME_RULE.items() if rule == "forbidden"),
     )
     def test_a_forbidden_name_is_refused_by_the_table(self, command, capsys):
         with pytest.raises(SystemExit) as excinfo:
@@ -281,9 +356,7 @@ class TestTheNameRuleTable:
 
     @pytest.mark.parametrize(
         "command",
-        sorted(
-            k for k, rule in introspect_cli._NAME_RULE.items() if rule == "required"
-        ),
+        sorted(k for k, rule in introspect_cli._NAME_RULE.items() if rule == "required"),
     )
     def test_a_required_name_is_required_by_the_table(self, command, capsys):
         """A missing required NAME is an incomplete invocation, exit 1 -- the
@@ -298,9 +371,7 @@ class TestTheNameRuleTable:
 
     @pytest.mark.parametrize(
         "command",
-        sorted(
-            k for k, rule in introspect_cli._NAME_RULE.items() if rule == "optional"
-        ),
+        sorted(k for k, rule in introspect_cli._NAME_RULE.items() if rule == "optional"),
     )
     def test_an_optional_name_may_be_given_or_not(self, command):
         introspect_cli._validate_name(_args(command))
@@ -320,8 +391,10 @@ class TestTheNameRuleTable:
             if rule in ("required", "optional")
         }
         for command in introspect_cli.INTROSPECT_TYPES:
-            assert (command in named) == (command in introspect_cli._NAME_RULE and
-                                          introspect_cli._NAME_RULE[command] != "forbidden")
+            assert (command in named) == (
+                command in introspect_cli._NAME_RULE
+                and introspect_cli._NAME_RULE[command] != "forbidden"
+            )
 
 
 class TestTheOutputList:
@@ -344,11 +417,7 @@ class TestTheOutputList:
         # ``table`` degrades to the JSON provider when rich is missing, which
         # is the factory's own documented fallback rather than a refusal.
         if output_format == "table":
-            expected = (
-                "RichOutputProvider"
-                if output_mod.RICH_AVAILABLE
-                else "JsonOutputProvider"
-            )
+            expected = "RichOutputProvider" if output_mod.RICH_AVAILABLE else "JsonOutputProvider"
         elif output_format == "json":
             expected = "JsonOutputProvider"
         elif output_format == "csv":
@@ -610,9 +679,7 @@ class TestTheDatabaseBranch:
     """The project-level question, answered by the documented system variable."""
 
     def test_the_project_is_asked_for_without_a_dataset(self, monkeypatch):
-        introspector = _RecordingIntrospector(
-            {"get_database_info": _IntrospectionDatabaseInfo()}
-        )
+        introspector = _RecordingIntrospector({"get_database_info": _IntrospectionDatabaseInfo()})
 
         _run_sync(monkeypatch, introspector, _args("database", dataset=None))
 
@@ -655,9 +722,7 @@ class TestTheRoutinesBranch:
 
         _run_sync(monkeypatch, introspector, _args("routines", "add_one"))
 
-        assert introspector.calls == [
-            ("get_routine_info", ("add_one",), {"schema": "my_dataset"})
-        ]
+        assert introspector.calls == [("get_routine_info", ("add_one",), {"schema": "my_dataset"})]
 
     def test_a_missing_routine_is_an_error_not_a_blank_listing(self, monkeypatch, capsys):
         introspector = _RecordingIntrospector({"get_routine_info": None})
@@ -679,30 +744,52 @@ class TestTheRoutinesBranch:
         assert payload[0]["is_deterministic"] is True
 
     def test_the_family_is_gated_by_its_own_probe(self):
-        assert (
-            introspect_cli._TYPE_CAPABILITIES["routines"]
-            == "supports_routine_introspection"
-        )
-        assert BigQueryDialect.supports_routine_introspection(
-            BigQueryDialect()
-        ) is True
+        assert introspect_cli._TYPE_CAPABILITIES["routines"] == "supports_routine_introspection"
+        assert BigQueryDialect.supports_routine_introspection(BigQueryDialect()) is True
 
 
 class TestThePartitionsBranch:
-    """One table, and one row per partition it holds."""
+    """One table, answered in core's neutral partition shape."""
+
+    def _state(self):
+        return PartitionState(
+            scheme=PartitionScheme.RANGE,
+            key_expression="created",
+            key_columns=("created",),
+            bounds=(PartitionBound(name="20260101", row_count=5),),
+        )
 
     def test_the_table_is_asked_for_by_name(self, monkeypatch):
-        introspector = _RecordingIntrospector({"list_partitions": []})
+        introspector = _RecordingIntrospector({"get_partition_state": self._state()})
 
         _run_sync(monkeypatch, introspector, _args("partitions", "orders"))
 
         assert introspector.calls == [
-            ("list_partitions", ("orders",), {"schema": "my_dataset"})
+            ("get_partition_state", ("orders",), {"schema": "my_dataset"})
         ]
 
+    def test_the_answer_is_one_neutral_record(self, monkeypatch, capsys):
+        introspector = _RecordingIntrospector({"get_partition_state": self._state()})
+
+        _run_sync(monkeypatch, introspector, _args("partitions", "orders"))
+
+        payload = json.loads(capsys.readouterr().out)
+        assert len(payload) == 1
+        assert payload[0]["scheme"] == "range"
+        assert payload[0]["key_columns"] == ["created"]
+        assert payload[0]["bounds"][0]["name"] == "20260101"
+
+    def test_an_unpartitioned_table_is_not_a_blank_listing(self, monkeypatch, capsys):
+        introspector = _RecordingIntrospector({"get_partition_state": PartitionState()})
+
+        _run_sync(monkeypatch, introspector, _args("partitions", "plain"))
+
+        payload = json.loads(capsys.readouterr().out)
+        assert payload[0]["scheme"] is None
+        assert payload[0]["bounds"] == []
+
     def test_a_missing_name_is_an_incomplete_invocation(self, monkeypatch, capsys):
-        """The question filters partitions by table, so a name-less one is a
-        different question -- and the CLI does not ask it."""
+        """The question is about one table, so a name-less run is not asked."""
         with pytest.raises(SystemExit) as excinfo:
             _run_sync(monkeypatch, _RecordingIntrospector({}), _args("partitions"))
 
@@ -775,9 +862,7 @@ class TestTheCapabilityGate:
         ask a question the dialect advertises -- the same defect the gate
         exists to prevent for the other direction.
         """
-        introspect_cli._require_capability(
-            _BackendStub(_RecordingIntrospector()), _args(command)
-        )
+        introspect_cli._require_capability(_BackendStub(_RecordingIntrospector()), _args(command))
 
     def test_a_stub_without_a_dialect_is_not_refused(self):
         introspect_cli._require_capability(object(), _args("tables"))
@@ -797,6 +882,83 @@ class TestTheCapabilityGate:
                 )
             assert excinfo.value.code == 2
             assert "not supported by this server" in capsys.readouterr().err
+
+
+class TestTheIntrospectionProtocolFamilies:
+    """The capability gates, read per family rather than per one protocol.
+
+    The single ``IntrospectionSupport`` is gone, so a list of switches is no
+    longer "the protocol's members" -- it is a sample drawn from four families.
+    These assertions pin the classification: each gated switch is owned by
+    exactly one family, each family's implemented and declined members answer
+    as declared, and a family this dialect lacks refuses its formatters instead
+    of returning an empty answer.
+    """
+
+    def test_each_gated_switch_is_owned_by_exactly_one_family(self):
+        for switch, family in GATED_PROBE_FAMILIES.items():
+            owners = [
+                candidate.__name__ for candidate in FAMILY_ANSWERS if switch in candidate.__dict__
+            ]
+            assert owners == [family.__name__], switch
+
+    def test_every_family_member_that_is_gated_is_classified(self):
+        """A gated switch drawn from a family must name that family.
+
+        ``supports_ddl_extraction`` is absent from ``_TYPE_CAPABILITIES``
+        because ``ddl`` is not offered; it is classified all the same, so the
+        negative side of the split is complete.
+        """
+        gated = set(introspect_cli._TYPE_CAPABILITIES.values())
+        for family, answers in FAMILY_ANSWERS.items():
+            for switch in answers:
+                if switch in gated:
+                    assert GATED_PROBE_FAMILIES[switch] is family, switch
+
+    @pytest.mark.parametrize(
+        "family,answers",
+        list(FAMILY_ANSWERS.items()),
+        ids=[family.__name__ for family in FAMILY_ANSWERS],
+    )
+    def test_the_dialect_answers_every_member_of_the_family(self, family, answers):
+        dialect = BigQueryDialect()
+        for switch, expected in answers.items():
+            assert switch in family.__dict__, (family.__name__, switch)
+            assert callable(getattr(dialect, switch)), switch
+            assert getattr(dialect, switch)() is expected, (
+                family.__name__,
+                switch,
+            )
+
+    def test_a_family_this_dialect_lacks_refuses_its_formatters(self):
+        """A declined family is an explicit refusal, never an empty answer."""
+        dialect = BigQueryDialect()
+        refused = {
+            "format_runtime_metrics_query_statement": "operational stats introspection",
+            "format_unused_indexes_query_statement": "operational stats introspection",
+            "format_ddl_statement_query_statement": "DDL extraction",
+        }
+        for formatter, reason in refused.items():
+            with pytest.raises(UnsupportedFeatureError) as excinfo:
+                getattr(dialect, formatter)(None)
+            assert excinfo.value.feature_name == reason, formatter
+
+    def test_the_two_families_with_no_gated_switch_are_declined(self):
+        """The families absent from ``_TYPE_CAPABILITIES`` are still answered.
+
+        ``ddl`` is not advertised, and no operational-statistics family has a
+        true switch here; the classification above is what records why rather
+        than letting the absence look like an oversight.
+        """
+        assert "ddl" not in introspect_cli.INTROSPECT_TYPES
+        assert all(
+            answer is False
+            for answer in FAMILY_ANSWERS[OperationalStatsIntrospectionSupport].values()
+        )
+        assert FAMILY_ANSWERS[DdlExtractionIntrospectionSupport] == {
+            "supports_ddl_extraction": False,
+            "supports_ddl_extraction_native": False,
+        }
 
 
 class TestTheAsyncPath:
@@ -858,9 +1020,12 @@ class TestTheAsyncPath:
             ),
             (
                 "partitions",
-                "list_partitions",
+                "get_partition_state",
                 {"name": "orders"},
-                [],
+                PartitionState(
+                    scheme=PartitionScheme.RANGE,
+                    bounds=(PartitionBound(name="20260101"),),
+                ),
                 (("orders",), {"schema": "my_dataset"}),
             ),
             (
@@ -891,7 +1056,7 @@ class TestTheAsyncPath:
         _run_async(
             monkeypatch,
             introspector,
-            _args(command, **args_kwargs, use_async=True),
+            _args(command, **args_kwargs, is_async=True),
             gate_open=True,
         )
 
@@ -906,7 +1071,7 @@ class TestTheAsyncPath:
         )
         introspector = _AsyncRecordingIntrospector({"list_column_data_profiles": [profile]})
 
-        _run_async(monkeypatch, introspector, _args("column-profiles", "orders", use_async=True))
+        _run_async(monkeypatch, introspector, _args("column-profiles", "orders", is_async=True))
 
         assert "bills by bytes read" in capsys.readouterr().err
 
@@ -944,9 +1109,7 @@ class TestTheTypeSurfaceExtension:
         assert mapped == set(mixins_introspection._VIEW_TYPES)
 
     def test_the_type_list_is_the_capability_table(self):
-        assert list(introspect_cli._TYPE_CAPABILITIES) == list(
-            introspect_cli.INTROSPECT_TYPES
-        )
+        assert list(introspect_cli._TYPE_CAPABILITIES) == list(introspect_cli.INTROSPECT_TYPES)
 
     def test_each_new_family_has_an_entry_naming_a_probe(self):
         for command, switch in NEW_FAMILIES.items():
@@ -965,9 +1128,10 @@ class TestTheTypeSurfaceExtension:
     def test_every_type_is_registered_as_a_command(self):
         from rhosocial.activerecord.backend.impl.bigquery.cli import COMMAND_NAMES
 
-        assert list(COMMAND_NAMES) == list(introspect_cli.INTROSPECT_TYPES)
+        assert set(introspect_cli.INTROSPECT_TYPES) <= set(COMMAND_NAMES)
         for name in introspect_cli.INTROSPECT_TYPES:
             assert introspect_cli.get_handler(name) is introspect_cli.handle
+        assert "info" in COMMAND_NAMES
 
     def test_help_lists_every_type(self, capsys):
         root = argparse.ArgumentParser()

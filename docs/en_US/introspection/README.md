@@ -45,7 +45,7 @@ Read the `False` rows first: a probe that answers `False` says the question cann
 | `supports_column_data_profile()` | `True` | What each column of a table holds |
 | `supports_column_value_sample()` | `True` | Which values occur, and how often |
 | `supports_join_coverage()` | `True` | How much two columns' domains overlap |
-| `supports_partition_info()` | `True` | One table's partitions |
+| `supports_partition_metadata_introspection()` | `True` | One table's partitions |
 | `supports_extensions()` | `False` (inherited) | Installed add-on components |
 | `supports_dataset_introspection()` | `True` | BigQuery's own dataset family |
 | `supports_routine_introspection()` | `True` | BigQuery's own routines family |
@@ -56,7 +56,7 @@ Three of the `False` rows are not "the engine cannot": they are "the catalogue d
 - **Foreign keys.** `TABLE_CONSTRAINTS` reports that a foreign key exists and `KEY_COLUMN_USAGE` reports its columns, but neither view names the referenced table or its columns, and BigQuery has no `REFERENTIAL_CONSTRAINTS` view. Reporting a foreign key whose `referenced_table` is empty would be a worse answer than none, so `list_foreign_keys()` returns an empty list and the builder refuses rather than fabricating the other side.
 - **Triggers.** BigQuery has no triggers, so there is no trigger catalog view and `list_triggers()` returns an empty list.
 
-`supports_extensions()` is inherited `False` for core's reason: no catalogue of add-on components is mapped here. `supports_partition_info()` is `True` because `INFORMATION_SCHEMA.PARTITIONS` answers it, and `supports_dataset_introspection()` is this backend's own switch beside core's set.
+`supports_extensions()` is inherited `False` for core's reason: no catalogue of add-on components is mapped here. `supports_partition_metadata_introspection()` is `True` because `INFORMATION_SCHEMA.PARTITIONS` answers it, and `supports_dataset_introspection()` is this backend's own switch beside core's set.
 
 A `True` promises only that the statement renders and the project accepts it. It says nothing about the shape of the answer or its price; the price of each family is stated where the family is described.
 
@@ -72,7 +72,10 @@ A `True` promises only that the statement renders and the project accepts it. It
 | Views | `list_views()`, `get_view_info()` | `INFORMATION_SCHEMA.VIEWS` |
 | Routines | `list_routines()`, `get_routine_info()` | `INFORMATION_SCHEMA.ROUTINES` |
 | Table options | `list_table_options()` | `INFORMATION_SCHEMA.TABLE_OPTIONS` |
-| Partitions | `list_partitions()` | `INFORMATION_SCHEMA.PARTITIONS` |
+| Table state | `get_table_state()` | `TABLES`, `TABLE_OPTIONS`, `PARTITIONS` and `COLUMNS`, composed |
+| Partition state | `get_partition_state()` | `PARTITIONS`, `COLUMNS` and `TABLE_OPTIONS` |
+| Constraints | `list_constraint_states()` | `TABLE_CONSTRAINTS` ? `KEY_COLUMN_USAGE` |
+| Schemas | `list_schemas()`, `list_datasets()` | `INFORMATION_SCHEMA.SCHEMATA` |
 | Storage | `get_table_storage_info()`, `list_tables()` | `TABLE_OPTIONS`, `PARTITIONS` and `COLUMNS`, composed |
 
 A few consequences of each statement, in the order a reader will meet them:
@@ -83,7 +86,8 @@ A few consequences of each statement, in the order a reader will meet them:
 - **Views.** `check_option` is documented as always `NULL` for BigQuery; it is selected so the parsed object can say so rather than assume it. `use_standard_sql` rides in `extra`.
 - **Routines.** `routine_type` is the catalog's own word — `FUNCTION`, `AGGREGATE FUNCTION`, `TABLE FUNCTION` or `PROCEDURE`. `data_type` is the declared return type and is `NULL` for a procedure; `routine_body` says `SQL` or `EXTERNAL`, with `external_language` naming JavaScript for the external case; `is_deterministic` is read from the catalog's `YES`/`NO` into a boolean and stays `None` when the catalog does not know. The record also keeps the catalog's `created` / `last_altered` times, the remote-function `connection`, and the `ddl` text when the service reports one.
 - **Table options.** Options arrive one row per option — `description`, `expiration_timestamp`, `labels`, `partition_expiration_days`, `require_partition_filter`, `refresh_interval_minutes`, and the external-table ones — so the same option name can appear more than once with a different `option_type`. They are kept as rows rather than folded into a dict for that reason.
-- **Partitions.** `partition_id` is `NULL` for an unpartitioned table and `__NULL__` for the partition holding rows whose partitioning key is `NULL`. Each row carries rows, logical bytes, billable bytes, last-modified time and storage tier. With the table name omitted the same question is asked of the whole dataset — one row per partition of every table.
+- **Partitions.** `PARTITIONS` answers one row per partition, and one row with a `NULL` `partition_id` for an unpartitioned table. `get_partition_state()` always returns a `PartitionState`: for an unpartitioned table it is the empty state whose `scheme` is `None` — the `NULL` row is the catalog saying "no partitions", never a bound, and the return is never a `None` object — and for a partitioned table it is a `PartitionScheme.RANGE` state with one bound per partition. `get_table_state(...).partitioning` carries that same empty state when the table is not partitioned. Column, integer-range and ingestion-time partitioning all answer `RANGE`; the partitioning column (or `_PARTITIONTIME` / `_PARTITIONDATE` for ingestion-time, recognised from the hidden pseudo columns `COLUMNS` reports) is the key, and `require_partition_filter`, `partition_expiration_days` and the clustering columns ride in `raw`. `partition_rows()` is the raw answer, parsed into BigQuery's own finer per-partition shape (`total_logical_bytes`, `storage_tier`, `last_modified_time`) by `parse_partitions()` and `get_table_storage_info()`.
+- **Constraints.** `TABLE_CONSTRAINTS` joined to `KEY_COLUMN_USAGE` names every declared key and its columns. BigQuery does not enforce primary or foreign key constraints, so every `ConstraintState` answers `enforced=False` and `validated=False`; the columns stay in `raw`. The same question answers `get_primary_key()`; `list_index_states()` is not asked for, because BigQuery has no indexes and that family stays a refusal.
 - **Stored bytes.** A table's `size_bytes` is the sum of its partitions' `total_billable_bytes`, reduced from **one** dataset-scoped read rather than one read per table. A table with no partition rows — a view — keeps `None`, which is "not an object this engine stores bytes for", a different answer from zero. `data_size_bytes` and `index_size_bytes` stay `None` because managed storage has no index side to split off; the partition rows themselves stay on the `PARTITIONS` family, which is finer than the common minimum.
 
 ## The Six Operational Families BigQuery Declines
@@ -205,7 +209,7 @@ print(coverage.left_coverage, coverage.right_coverage)
 
 ## The `COLUMNS` Projection and the Emulator
 
-`INFORMATION_SCHEMA.COLUMNS` reports its own columns nowhere, so the only question that says which of them an endpoint carries is the `COLUMNS` question itself. There is no version and no capability switch for it: BigQuery reports no server release, and this backend's version is a feature level rather than a negotiated one.
+`INFORMATION_SCHEMA.COLUMNS` reports its own columns nowhere, so the only question that says which of them an endpoint carries is the `COLUMNS` question itself. There is no version and no support switch for it: BigQuery reports no server release, and this backend's version is a feature level rather than a negotiated one.
 
 Two projections exist, and they answer different questions.
 
@@ -246,33 +250,35 @@ The probes do not test credentials either. A probe answers about the catalog, no
 
 ```bash
 # The project, and the datasets it holds
-python -m rhosocial.activerecord.backend.impl.bigquery introspect database \
+python -m rhosocial.activerecord.backend.impl.bigquery database \
   --project my-project
-python -m rhosocial.activerecord.backend.impl.bigquery introspect datasets \
+python -m rhosocial.activerecord.backend.impl.bigquery datasets \
   --project my-project
 
 # One dataset's tables, views and partitions
-python -m rhosocial.activerecord.backend.impl.bigquery introspect tables \
+python -m rhosocial.activerecord.backend.impl.bigquery tables \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect routines \
+python -m rhosocial.activerecord.backend.impl.bigquery routines \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect routines add_one \
+python -m rhosocial.activerecord.backend.impl.bigquery routines add_one \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect partitions orders \
+python -m rhosocial.activerecord.backend.impl.bigquery partitions orders \
   --project my-project --dataset my_dataset
 
 # What a column holds: both commands scan and both are billed
-python -m rhosocial.activerecord.backend.impl.bigquery introspect column-profiles orders \
+python -m rhosocial.activerecord.backend.impl.bigquery column-profiles orders \
   --project my-project --dataset my_dataset
-python -m rhosocial.activerecord.backend.impl.bigquery introspect value-samples orders \
+python -m rhosocial.activerecord.backend.impl.bigquery value-samples orders \
   --column status --project my-project --dataset my_dataset
 
 # The families this backend declines -- refused, not answered with an empty row
-python -m rhosocial.activerecord.backend.impl.bigquery introspect unused-indexes \
+python -m rhosocial.activerecord.backend.impl.bigquery unused-indexes \
   --project my-project --dataset my_dataset
 ```
 
-Connection settings come from flags or from the environment: `--project` (`BIGQUERY_PROJECT` or `GOOGLE_CLOUD_PROJECT`), `--dataset` (`BIGQUERY_DATASET`), `--location` (`BIGQUERY_LOCATION`), `--credentials-path` (`BIGQUERY_CREDENTIALS_PATH` or `GOOGLE_APPLICATION_CREDENTIALS`), `--credentials-json` (`BIGQUERY_CREDENTIALS_JSON`), `--api-endpoint` (`BIGQUERY_API_ENDPOINT`, e.g. `http://localhost:9050` for the emulator). `--use-async` runs the same commands through the async backend.
+Every family is a top-level subcommand -- `tables`, not `introspect tables`.
+
+Connection settings come from flags or from the environment: `--project` (`BIGQUERY_PROJECT` or `GOOGLE_CLOUD_PROJECT`), `--dataset` (`BIGQUERY_DATASET`), `--location` (`BIGQUERY_LOCATION`), `--credentials-path` (`BIGQUERY_CREDENTIALS_PATH` or `GOOGLE_APPLICATION_CREDENTIALS`), `--credentials-json` (`BIGQUERY_CREDENTIALS_JSON`), `--api-endpoint` (`BIGQUERY_API_ENDPOINT`, e.g. `http://localhost:9050` for the emulator). `--async` (or the historical `--use-async`) runs the same commands through the async backend, and `--named-connection` plus `--conn-param` selects a named connection instead of the explicit flags.
 
 `--dataset` selects the dataset every question is scoped to, and it is the same argument the schema parameter carries, because the two are the same level. `database` is the one question scoped to the project instead, because `@@project_id` names the project and no dataset.
 
@@ -288,7 +294,7 @@ No command fabricates an answer: without a dataset the introspector raises with 
 | `columns` | One table's columns | required (table) |
 | `datasets` | The project's datasets | not accepted |
 | `database` | The project this run is connected to | not accepted |
-| `partitions` | One table's partitions, with their sizes | required (table) |
+| `partitions` | One table's neutral partition state | required (table) |
 | `column-profiles` | Every column of a table, profiled from its data | required (table) |
 | `value-samples` | One column's most frequent values | required (table) |
 | `join-coverage` | How two columns' value domains overlap | required (left table) |
@@ -300,9 +306,14 @@ No command fabricates an answer: without a dataset the introspector raises with 
 
 Fifteen types, and the advertised list is derived from the same mapping that gates each type on its switch, so a family cannot be offered by the CLI and forgotten by the probe. `ddl` is not among them: `supports_ddl_extraction()` is `False` and no extraction statement exists, so the type is not advertised.
 
-`database`, `routines` and `partitions` are here because the dialect answers them and the CLI could not ask: `database` is the project-level question, `routines` is the persistent-function/procedure family, and `partitions` is the engine's own family — one row per partition with the rows and the bytes each holds, finer than the common minimum the table listing reduces onto. A CLI that could not ask what the dialect declares would be "answerable but unaskable".
+`database`, `routines` and `partitions` are here because the dialect answers them and the CLI could not ask: `database` is the project-level question, `routines` is the persistent-function/procedure family, and `partitions` is one table's partition state in core's neutral shape — the scheme, the key and one bound per partition, with `null` for a table that is not partitioned. A CLI that could not ask what the dialect declares would be "answerable but unaskable".
 
-This command has **no `info` subcommand**, so there is no second output-format list: every `introspect` type takes `-o table` (the default), `json`, `csv` or `tsv`, and `--rich-ascii` switches the table borders to ASCII. There is also no `--limit`: `value-samples` is bounded by the introspector's own default (`VALUE_SAMPLE_LIMIT`, 100), so the number is not written in two places.
+Every introspection family takes `-o table`
+(the default), `json`, `csv` or `tsv`, and `--rich-ascii` switches the table borders to
+ASCII — and no `--limit`: `value-samples` is bounded by the introspector's own default
+(`VALUE_SAMPLE_LIMIT`, 100), so the number is not written in two places. The `info`
+subcommand answers a different question (the dialect's capability surface, not a
+catalogue family); see [Inspecting dialect support](../cli.md).
 
 NAME is required, optional or refused per type, and the rule for each lives in one table rather than inside the question that needs it. A missing `required` name is an incomplete invocation (exit 1); a name a type has no question for is a request the command declines (exit 2), never a parsed-and-dropped argument that would print a family listing under a one-object question. `value-samples` takes `--column`; `join-coverage` takes the left table as its NAME plus `--column`, `--right-table` and `--right-column`; a flag the chosen type does not read is refused (exit 2) rather than ignored.
 

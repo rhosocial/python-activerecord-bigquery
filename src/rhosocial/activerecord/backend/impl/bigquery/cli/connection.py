@@ -15,8 +15,17 @@ is built without one.
 
 No flag and no variable is required: an example run with nothing set is how
 a caller learns which variable they still have to set.
+
+Resolution order, for the commands that accept it, is: a named connection
+(``--named-connection`` plus any ``--conn-param`` overrides), then the
+explicit flags, then their environment defaults. A named connection ignores
+the explicit flags rather than merging with them -- overriding a named
+connection's fields is what ``--conn-param`` is for, and merging two
+spellings of the same field would leave the caller unable to tell which one
+won.
 """
 
+import argparse
 import os
 
 #: Environment variable names, one per connection argument. Kept beside the
@@ -82,14 +91,78 @@ def add_connection_args(parser):
         ),
     )
     parser.add_argument(
+        "--async",
         "--use-async",
         action="store_true",
-        help="Use the asynchronous backend and introspector",
+        dest="is_async",
+        help=(
+            "Use the asynchronous backend and introspector. --use-async is "
+            "the historical spelling of the same flag."
+        ),
     )
+    parser.add_argument(
+        "--named-connection",
+        dest="named_connection",
+        metavar="QUALIFIED_NAME",
+        help=(
+            "Named connection from a Python module "
+            "(e.g. myapp.connections.prod). Takes precedence over the "
+            "explicit connection flags; override its fields with --conn-param."
+        ),
+    )
+    parser.add_argument(
+        "--conn-param",
+        action="append",
+        metavar="KEY=VALUE",
+        default=[],
+        dest="connection_params",
+        help=(
+            "Connection parameter override for --named-connection. "
+            "Can be specified multiple times."
+        ),
+    )
+
+
+def create_connection_parent_parser():
+    """Create a parent parser with connection and output arguments.
+
+    The shared named-expression, named-procedure and named-migration parsers
+    take a parent parser holding everything common to their subcommands. This
+    builds that parent: the connection flags, the output format and the
+    ``--rich-ascii`` switch, and nothing that would belong to one subcommand
+    alone.
+
+    Returns:
+        An ``argparse`` parser with ``add_help=False``, so the subcommand that
+        adopts it keeps its own help handling.
+    """
+    parent = argparse.ArgumentParser(add_help=False)
+    add_connection_args(parent)
+
+    from .output import OUTPUT_CHOICES
+
+    parent.add_argument(
+        "-o",
+        "--output",
+        choices=OUTPUT_CHOICES,
+        default="table",
+        help="Output format (default: table)",
+    )
+    parent.add_argument(
+        "--rich-ascii",
+        action="store_true",
+        help="Use ASCII characters for rich table borders.",
+    )
+    return parent
 
 
 def resolve_connection_config_from_args(args):
     """Build a :class:`BigQueryConnectionConfig` from parsed args.
+
+    A named connection wins over the explicit flags: it is a complete
+    configuration authored elsewhere, and ``--conn-param`` is the way to
+    change it. Without one, the flags (and their environment defaults) are
+    what the config is built from.
 
     Args:
         args: The parsed namespace :func:`add_connection_args` filled.
@@ -99,9 +172,20 @@ def resolve_connection_config_from_args(args):
     """
     import json
 
+    from rhosocial.activerecord.backend.named_connection import NamedConnectionResolver
+    from rhosocial.activerecord.backend.named_connection.cli import parse_params
+
     from rhosocial.activerecord.backend.impl.bigquery.config import (
         BigQueryConnectionConfig,
     )
+
+    named_connection = getattr(args, "named_connection", None)
+    connection_params = getattr(args, "connection_params", []) or []
+    overrides = parse_params(connection_params) if connection_params else {}
+
+    if named_connection:
+        resolver = NamedConnectionResolver(named_connection).load()
+        return resolver.resolve(overrides)
 
     credentials_json = None
     if args.credentials_json:

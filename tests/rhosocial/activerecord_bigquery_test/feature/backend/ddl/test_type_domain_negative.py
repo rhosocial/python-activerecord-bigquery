@@ -20,7 +20,7 @@ from rhosocial.activerecord.backend.dialect.protocols import (
     DropTypeSupport,
 )
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression import BaseExpression, Literal
+from rhosocial.activerecord.backend.expression import BaseExpression, Parameter
 from rhosocial.activerecord.backend.expression.objects import Domain, Schema, Type
 from rhosocial.activerecord.backend.expression.statements import (
     AlterDomainStatement,
@@ -29,7 +29,6 @@ from rhosocial.activerecord.backend.expression.statements import (
     CreateSchemaStatement,
     CreateTypeStatement,
     DomainCheckConstraint,
-    DomainNullability,
     DomainValueExpression,
     DropDomainDefaultAction,
     DropDomainStatement,
@@ -84,17 +83,17 @@ TYPE_DOMAIN_SUPPORT_FLAGS = (
     "supports_create_type_or_replace",
     "supports_alter_type_if_exists",
     "supports_drop_type_if_exists",
-    "supports_multiple_type_alter_actions",
     "supports_domains",
     "supports_create_domain",
     "supports_alter_domain",
     "supports_drop_domain",
     "supports_domain_default",
     "supports_domain_checks",
+    "supports_domain_nullable",
+    "supports_domain_not_null",
     "supports_named_domain_checks",
     "supports_multiple_domain_checks",
     "supports_domain_collation",
-    "supports_multiple_domain_alter_actions",
     "supports_drop_domain_if_exists",
     "supports_drop_domain_cascade",
     "supports_drop_domain_restrict",
@@ -137,7 +136,7 @@ def _type_nodes(dialect: BigQueryDialect) -> Tuple[BaseExpression, ...]:
         AlterTypeStatement(
             dialect,
             Type(dialect, "status"),
-            [action],
+            action,
             if_exists=True,
         ),
         DropTypeStatement(dialect, Type(dialect, "status"), if_exists=True),
@@ -147,7 +146,7 @@ def _type_nodes(dialect: BigQueryDialect) -> Tuple[BaseExpression, ...]:
 
 
 def _domain_nodes(dialect: BigQueryDialect) -> Tuple[BaseExpression, ...]:
-    condition = DomainValueExpression(dialect) > Literal(dialect, 0, inline=True)
+    condition = DomainValueExpression(dialect) > Parameter(dialect, 0, inline=True)
     check = DomainCheckConstraint(dialect, condition, name="nonnegative")
     action = DropDomainDefaultAction(dialect)
     return (
@@ -158,7 +157,7 @@ def _domain_nodes(dialect: BigQueryDialect) -> Tuple[BaseExpression, ...]:
             checks=[check],
             collation="und:ci",
         ),
-        AlterDomainStatement(dialect, Domain(dialect, "nonnegative"), [action]),
+        AlterDomainStatement(dialect, Domain(dialect, "nonnegative"), action),
         DropDomainStatement(dialect, Domain(dialect, "nonnegative")),
         DomainValueExpression(dialect),
         check,
@@ -182,20 +181,19 @@ def test_type_and_domain_protocols_and_mixins_are_composed(
     assert isinstance(dialect, DomainMixin)
 
     mro = BigQueryDialect.__mro__
-    for mixin, protocol in (
-        (UserDefinedTypeMixin, CreateTypeSupport),
-        (DomainMixin, CreateDomainSupport),
-    ):
+    assert not any(getattr(base, "_is_protocol", False) for base in mro), (
+        "a *Support protocol is a runtime-checkable contract satisfied "
+        "structurally; inheriting it adds ellipsis stubs, shadows __init__, "
+        "and makes isinstance nominal"
+    )
+    for mixin in (UserDefinedTypeMixin, DomainMixin):
         assert mixin in mro
-        assert protocol in mro
-        assert mro.index(mixin) < mro.index(protocol)
 
     for protocol in (
         BigQueryStructSupport,
         BigQueryArraySupport,
         BigQueryJSONSupport,
     ):
-        assert protocol in mro
         assert not issubclass(protocol, CreateTypeSupport)
         assert not issubclass(protocol, CreateDomainSupport)
 
@@ -230,11 +228,27 @@ def test_schema_level_type_and_domain_support_is_false(
         assert getattr(dialect, method_name)() is False, method_name
 
     assert dialect.supported_type_definitions() == ()
-    assert dialect.supports_type_definition(_NegativeTypeDefinition) is False
-    assert dialect.supports_type_alter_action(_NegativeTypeAlterAction) is False
-    for nullability in DomainNullability:
-        assert dialect.supports_domain_nullability(nullability) is False
-    assert dialect.supports_alter_domain_action(DropDomainDefaultAction) is False
+
+
+def test_the_parameterised_kind_switches_are_gone(
+    dialect: BigQueryDialect,
+) -> None:
+    """A backend-extensible kind vocabulary is not a capability flag.
+
+    ``supports_type_definition(class)``, ``supports_type_alter_action(class)``,
+    ``supports_alter_domain_action(class)`` and
+    ``supports_domain_nullability(enum)`` each took an argument, which a
+    support switch cannot.  The formatters fail fast on the node itself
+    (asserted below), and the nullability question is now the two
+    parameterless switches listed in ``TYPE_DOMAIN_SUPPORT_FLAGS``.
+    """
+    for method_name in (
+        "supports_type_definition",
+        "supports_type_alter_action",
+        "supports_alter_domain_action",
+        "supports_domain_nullability",
+    ):
+        assert not hasattr(dialect, method_name), method_name
 
 
 def test_type_formatters_and_expressions_fail_fast(

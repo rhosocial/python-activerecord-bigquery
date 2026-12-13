@@ -93,7 +93,11 @@ foreign key constraint to an existing table."*  ``CHECK``, ``UNIQUE`` and
 ``PRIMARY KEY`` cannot be added to an existing BigQuery table by any statement.
 ``DROP CONSTRAINT`` is the mirror image: *"You can use this statement to drop
 foreign key constraints from a table."*  ``IF EXISTS`` is optional on ``DROP``
-and ``IF NOT EXISTS`` is optional on ``ADD``.
+and ``IF NOT EXISTS`` is optional on ``ADD``.  Both statements address a
+constraint by **name**, and the ``DROP`` production has no per-kind spelling --
+no ``DROP PRIMARY KEY`` or ``DROP FOREIGN KEY (<cols>)`` -- which is why a
+declaration-only drop is refused here rather than rendered
+(:meth:`BigQueryConstraintMixin.supports_drop_constraint_by_kind`).
 
 So BigQuery's whole constraint capability is one notch: **CREATE** admits only
 primary keys and foreign keys, **ALTER** admits only foreign keys, and all of
@@ -161,7 +165,7 @@ two groups are kept apart deliberately, and every docstring says which it is.
 from typing import TYPE_CHECKING, Tuple, Union
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.statements.ddl_table import (
+    from rhosocial.activerecord.backend.expression.statements import (
         ColumnConstraint,
         TableConstraint,
     )
@@ -186,6 +190,10 @@ class BigQueryConstraintMixin:
     grammar says", not as "this is what a server was seen to do"; see the
     module docstring for the evidence level and the known gaps.
     """
+
+    #: No group-level master gate: each member probe answers its own question
+    #: (column vs table level, per-kind, per referential action).
+    __capability_gate__ = False
 
     # ------------------------------------------------------------------
     # Column level -- ``column_schema``
@@ -742,7 +750,7 @@ class BigQueryConstraintMixin:
           ``NOT NULL`` precedes ``DEFAULT``; here the order is fixed the other
           way, and the render path has to honour it.  See the ordering note on
           the class body of
-          :class:`~rhosocial.activerecord.backend.impl.bigquery.mixins.ddl.BigQueryDDLColumnMixin`.
+          :class:`~rhosocial.activerecord.backend.impl.bigquery.mixins.ddl_column.BigQueryDDLColumnMixin`.
 
         One documented restriction the ``True`` does not cover: *"Columns and
         fields of ARRAY type do not support the NOT NULL modifier."*  That is a
@@ -1212,9 +1220,37 @@ class BigQueryConstraintMixin:
         ClickHouse, and differs from MySQL (no ``DROP CONSTRAINT IF EXISTS`` at
         all) and from Firebird and SQLite.
 
+        Reference (fetched 2026-11-25):
+        https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#alter_table_drop_constraint_statement
+
         文档（待云验）: grammar-only, not server-verified.
         """
         return True
+
+    def supports_drop_constraint_by_kind(self) -> bool:
+        """False: every drop is addressed by name; there is no ``DROP <kind>``.
+
+        Official grammar, verbatim::
+
+            ALTER TABLE table_name DROP CONSTRAINT [IF EXISTS] constraint_name;
+
+        That is the page's only constraint-removal statement, and its address
+        is a name.  The per-kind spellings other engines use -- ``DROP PRIMARY
+        KEY``, ``DROP FOREIGN KEY (<cols>)``, ``DROP UNIQUE (<cols>)`` -- are
+        not in the production.  Nor could they reach much on BigQuery: a
+        primary key is unnameable
+        (:meth:`supports_table_naming_primary_key_constraint`) and the page's
+        own description limits the statement to foreign keys
+        (:meth:`supports_table_drop_foreign_key_constraint`).
+
+        Declared locally rather than left to core's ``ConstraintMixin``
+        default, because the name-only formatter consults this probe to decide
+        whether a declaration-only ``DropTableConstraintAction`` is refused: a
+        moved core default must not be able to turn that refusal into a render.
+
+        文档（待云验）: grammar-only, not server-verified.
+        """
+        return False
 
     def supports_table_drop_foreign_key_constraint(self) -> bool:
         """True: ``DROP CONSTRAINT`` reaches the foreign key and nothing else.
@@ -1366,7 +1402,7 @@ class BigQueryConstraintMixin:
     # helpers are called from these), which is the seam the guide asks for.
     # ------------------------------------------------------------------
 
-    def format_column_constraint(self, constraint: "ColumnConstraint") -> "Tuple[str, tuple]":
+    def format_column_constraint(self, expr: "ColumnConstraint") -> "Tuple[str, tuple]":
         """Render a column constraint, enforcing BigQuery's narrow marker rule.
 
         ``column_schema`` writes ``NOT ENFORCED`` into the two branches it
@@ -1384,8 +1420,8 @@ class BigQueryConstraintMixin:
             UnsupportedFeatureError: ``enforced=True`` (no such token), or the
                 marker on a branch that cannot carry it.
         """
-        self._require_bigquery_enforcement(constraint)
-        return super().format_column_constraint(constraint)
+        self._require_bigquery_enforcement(expr)
+        return super().format_column_constraint(expr)
 
     def format_table_constraint(self, expr: "TableConstraint") -> "Tuple[str, tuple]":
         """Render a table constraint, narrowing to the kinds BigQuery can spell.

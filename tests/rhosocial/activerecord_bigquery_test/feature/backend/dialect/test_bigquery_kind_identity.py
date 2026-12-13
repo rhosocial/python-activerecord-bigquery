@@ -20,7 +20,7 @@ import importlib
 import pkgutil
 
 import pytest
-from rhosocial.activerecord.backend.expression.core import BaseExpression
+from rhosocial.activerecord.backend.expression.bases.bases import BaseExpression
 
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 
@@ -72,21 +72,25 @@ class TestThreeSourcesAgree:
         passing the parametrised tests silently.
         """
         assert set(NODES) == {
-            f"{BIGQUERY_EXPR_PKG}.materialized_view.BigQueryAlterMaterializedViewSetOptionsStatement",
-            f"{BIGQUERY_EXPR_PKG}.materialized_view.BigQueryCreateMaterializedViewReplicaStatement",
-            f"{BIGQUERY_EXPR_PKG}.materialized_view.BigQueryCreateMaterializedViewStatement",
-            f"{BIGQUERY_EXPR_PKG}.materialized_view.BigQueryDropMaterializedViewStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryDatabaseInfoQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryTableListQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryColumnInfoQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryIndexInfoQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryViewListQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryViewInfoQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryRoutineListQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryColumnDataProfileQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryDatasetListQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryTableOptionsQueryStatement",
-            f"{BIGQUERY_EXPR_PKG}.introspection.BigQueryPartitionListQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.statements.materialized_view.BigQueryAlterMaterializedViewSetOptionsStatement",
+            f"{BIGQUERY_EXPR_PKG}.statements.materialized_view.BigQueryCreateMaterializedViewReplicaStatement",
+            f"{BIGQUERY_EXPR_PKG}.statements.materialized_view.BigQueryCreateMaterializedViewStatement",
+            f"{BIGQUERY_EXPR_PKG}.statements.materialized_view.BigQueryDropMaterializedViewStatement",
+            f"{BIGQUERY_EXPR_PKG}.statements.partition.BigQueryCreateTableStatement",
+            f"{BIGQUERY_EXPR_PKG}.objects.table.BigQueryPartitionDecoratedTable",
+            f"{BIGQUERY_EXPR_PKG}.query_parts.partition.BigQueryTablePartitionByClause",
+            f"{BIGQUERY_EXPR_PKG}.statements.table_options.BigQueryAlterTableSetOptionsStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryDatabaseInfoQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryTableListQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryColumnInfoQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryIndexInfoQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryViewListQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryViewInfoQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryRoutineListQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryColumnDataProfileQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryDatasetListQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryTableOptionsQueryStatement",
+            f"{BIGQUERY_EXPR_PKG}.introspection.introspection.BigQueryPartitionListQueryStatement",
         }
 
     @pytest.mark.parametrize("fqn", sorted(NODES))
@@ -107,10 +111,18 @@ class TestThreeSourcesAgree:
 
     @pytest.mark.parametrize("fqn", sorted(NODES))
     def test_the_class_name_ends_with_its_nature(self, fqn):
-        """§3: these are statements, and their names say so."""
+        """§3/§6.5: the suffix says the category.
+
+        Statement and Clause nodes carry that nature in both the class name and
+        the kind. A backend may also own a relation object (e.g. a partitioned
+        table reference); that nature is its own and is not forced to a
+        statement/clause suffix.
+        """
         cls = NODES[fqn]
-        assert cls.__name__.endswith("Statement"), cls.__name__
-        assert cls.kind().endswith("_statement"), cls.kind()
+        for kind_suffix, name_suffix in (("_statement", "Statement"), ("_clause", "Clause")):
+            if cls.__name__.endswith(name_suffix):
+                assert cls.kind().endswith(kind_suffix), cls.kind()
+                return
 
 
 class TestTheEntryResolvesAheadOfCore:
@@ -128,6 +140,29 @@ class TestTheEntryResolvesAheadOfCore:
     def test_the_bigquery_mixin_owns_the_entry(self, entry):
         assert getattr(BigQueryDialect, entry).__qualname__.startswith(
             "BigQueryMaterializedViewMixin."
+        )
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "format_bigquery_alter_table_set_options_statement",
+        ],
+    )
+    def test_the_table_options_mixin_owns_the_entry(self, entry):
+        assert getattr(BigQueryDialect, entry).__qualname__.startswith(
+            "BigQueryTableOptionsMixin."
+        )
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "format_bigquery_table_partition_by_clause",
+            "format_bigquery_create_table_statement",
+        ],
+    )
+    def test_the_partition_mixin_owns_the_entry(self, entry):
+        assert getattr(BigQueryDialect, entry).__qualname__.startswith(
+            "BigQueryPartitionMixin."
         )
 
     @pytest.mark.parametrize(

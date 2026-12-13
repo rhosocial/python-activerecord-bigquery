@@ -14,7 +14,7 @@ from expression nodes -- a
 :class:`~rhosocial.activerecord.backend.expression.sources.NamedRelationRef`
 over a
 :class:`~rhosocial.activerecord.backend.expression.objects.Table` for the
-``FROM``, :class:`~rhosocial.activerecord.backend.expression.core.Column`
+``FROM``, :class:`~rhosocial.activerecord.backend.expression.column_types.column.Column`
 for the projection and the predicates, and renders it through core's own
 ``format_query_statement``. The backtick quoting, the qualifier order and
 the bind marker are therefore this dialect's answer and nobody else's: a
@@ -30,16 +30,14 @@ from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.dialect.mixins import IntrospectionMixin
-from rhosocial.activerecord.backend.expression.advanced_functions import CaseExpression
-from rhosocial.activerecord.backend.expression.core import (
-    CastExpression,
-    Column,
-    FunctionCall,
-    Literal,
-    RowCountWildcard,
-    Subquery,
-)
-from rhosocial.activerecord.backend.expression.functions.aggregate import (
+from rhosocial.activerecord.backend.expression.functions import CaseExpression
+from rhosocial.activerecord.backend.expression.functions import CastExpression
+from rhosocial.activerecord.backend.expression.column_types import Column
+from rhosocial.activerecord.backend.expression.functions import FunctionCall
+from rhosocial.activerecord.backend.expression.value_types import Parameter
+from rhosocial.activerecord.backend.expression.value_types import RowCountWildcard
+from rhosocial.activerecord.backend.expression.sources import Subquery
+from rhosocial.activerecord.backend.expression.functions import (
     CountFunction,
     SumFunction,
 )
@@ -57,8 +55,8 @@ from rhosocial.activerecord.backend.expression.query_parts import (
     OrderByClause,
 )
 from rhosocial.activerecord.backend.expression.sources import NamedRelationRef
-from rhosocial.activerecord.backend.expression.statements.dql import QueryStatement
-from rhosocial.activerecord.backend.expression.types.string import CharType
+from rhosocial.activerecord.backend.expression.statements import QueryStatement
+from rhosocial.activerecord.backend.expression.types import CharType
 from rhosocial.activerecord.backend.introspection.types import ProfileSource
 from rhosocial.activerecord.backend.introspection.types import IntrospectionScope
 
@@ -73,6 +71,19 @@ from ..expression.introspection import (
     BigQueryViewListQueryStatement,
 )
 from ..introspection.introspector import _VIEW_TYPES
+
+
+def _opaque_columns_of(expr: Any) -> Tuple[str, ...]:
+    """The typed-column subset a profile statement carries, if it declares one.
+
+    Core's statement has no column types, so its answer is the empty subset;
+    a BigQuery statement declares ``opaque_columns`` and passes it through.
+    """
+    try:
+        return tuple(expr.opaque_columns)
+    except AttributeError:
+        return ()
+
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.introspection import (
@@ -150,6 +161,10 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     constraints; that is a constraint question, not the index family.
     """
 
+    #: A container: the whole introspection surface (structure, data profile
+    #: and the statement renderers) answers many independent questions.
+    __capability_kind__ = "container"
+
     def supports_dataset_introspection(self) -> bool:
         """BigQuery answers for its datasets from ``INFORMATION_SCHEMA.SCHEMATA``.
 
@@ -219,10 +234,6 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def supports_trigger_introspection(self) -> bool:
         """BigQuery has no triggers, so there is no trigger catalog view."""
         return False
-
-    def supports_partition_info(self) -> bool:
-        """``INFORMATION_SCHEMA.PARTITIONS`` and ``TABLE_OPTIONS`` answer."""
-        return True
 
     def supports_table_storage_introspection(self) -> bool:
         """``PARTITIONS`` answers a table's stored bytes.
@@ -340,7 +351,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 column.name
                 for column in columns
                 if _profile_aggregates_are_blind(
-                    getattr(column, "data_type_full", None) or column.data_type
+                    column.data_type_full or column.data_type
                 )
             ),
         )
@@ -432,8 +443,8 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         return ComparisonPredicate(
             self,
             ComparisonPredicate.coerce_operator("="),
-            Literal(self, 1, inline=True),
-            Literal(self, 2, inline=True),
+            Parameter(self, 1, inline=True),
+            Parameter(self, 2, inline=True),
         )
 
     def _expand_table_type(self, table_type: Optional[str]) -> Tuple[str, ...]:
@@ -505,7 +516,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 InPredicate(
                     self,
                     Column(self, "table_type"),
-                    Literal(self, list(values)),
+                    Parameter(self, list(values)),
                 )
                 if values
                 else self._no_catalog_spelling_predicate()
@@ -517,7 +528,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 InPredicate(
                     self,
                     Column(self, "table_type"),
-                    Literal(self, list(_VIEW_TYPES)),
+                    Parameter(self, list(_VIEW_TYPES)),
                 ),
             )
         query = QueryStatement(
@@ -569,7 +580,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 self,
                 ComparisonPredicate.coerce_operator("="),
                 Column(self, "table_name"),
-                Literal(self, expr.table_name),
+                Parameter(self, expr.table_name),
             ),
             order_by=self._order_by_first("ordinal_position"),
         )
@@ -629,13 +640,13 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                     self,
                     ComparisonPredicate.coerce_operator("="),
                     Column(self, "table_name", table="tc"),
-                    Literal(self, expr.table_name),
+                    Parameter(self, expr.table_name),
                 ),
                 ComparisonPredicate(
                     self,
                     ComparisonPredicate.coerce_operator("="),
                     Column(self, "constraint_type", table="tc"),
-                    Literal(self, "PRIMARY KEY"),
+                    Parameter(self, "PRIMARY KEY"),
                 ),
             ),
             order_by=OrderByClause(
@@ -648,13 +659,14 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         )
         return self.format_query_statement(query)
 
-    def format_bigquery_foreign_key_query_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def refuse_bigquery_foreign_key_query_statement(self, expr: Any) -> Tuple[str, tuple]:
         """Refuse: the catalog never names the referenced relation.
 
-        Kept as a formatter that raises rather than removed, so a caller
+        Kept as a refusal helper that raises rather than removed, so a caller
         that reaches for it gets the reason instead of a silent empty
         result. The public ``list_foreign_keys()`` returns an empty list and
-        never calls this.
+        never calls this. It is deliberately not named ``format_*``: there is
+        no foreign-key statement kind for a dialect formatter to answer.
         """
         del expr
         raise UnsupportedFeatureError(
@@ -713,7 +725,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 self,
                 ComparisonPredicate.coerce_operator("="),
                 Column(self, "table_name"),
-                Literal(self, expr.view_name),
+                Parameter(self, expr.view_name),
             ),
         )
         return self.format_query_statement(query)
@@ -743,7 +755,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 self,
                 ComparisonPredicate.coerce_operator("="),
                 Column(self, "routine_name"),
-                Literal(self, expr.routine_name),
+                Parameter(self, expr.routine_name),
             )
         query = QueryStatement(
             self,
@@ -832,7 +844,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 self,
                 ComparisonPredicate.coerce_operator("="),
                 Column(self, "table_name"),
-                Literal(self, expr.table_name),
+                Parameter(self, expr.table_name),
             ),
             order_by=self._order_by_first("option_name"),
         )
@@ -867,7 +879,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                     self,
                     ComparisonPredicate.coerce_operator("="),
                     Column(self, "table_name"),
-                    Literal(self, expr.table_name),
+                    Parameter(self, expr.table_name),
                 )
                 if expr.table_name is not None
                 else None
@@ -980,7 +992,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 self,
                 ComparisonPredicate.coerce_operator("="),
                 Column(self, "table_name"),
-                Literal(self, expr.table_name),
+                Parameter(self, expr.table_name),
             ),
         )
         return self.format_query_statement(query)
@@ -1104,7 +1116,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def _profile_label(self, text: Optional[str], alias: str) -> CastExpression:
         """A constant label as a named projection.
 
-        A :class:`~...expression.core.Literal` is deliberately unaliasable -- a
+        A :class:`~...expression.value_types.parameter.Parameter` is deliberately unaliasable -- a
         value has nothing to name -- so the constant is cast to ``STRING``,
         which is the smallest node that carries a result name. ``None`` is the
         same node holding SQL ``NULL``, which is how an absent figure is
@@ -1117,7 +1129,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         """
         return CastExpression(
             self,
-            Literal(self, text, inline=True),
+            Parameter(self, text, inline=True),
             CharType(self),
             alias=alias,
         )
@@ -1155,10 +1167,10 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                     cases=[
                         (
                             IsNullPredicate(self, column),
-                            Literal(self, 1, inline=True),
+                            Parameter(self, 1, inline=True),
                         )
                     ],
-                    else_result=Literal(self, 0, inline=True),
+                    else_result=Parameter(self, 0, inline=True),
                 ),
             ).as_(self._profile_slot(index, "null_count")),
         ]
@@ -1241,7 +1253,13 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         truth about a table with no columns and not an error.
         """
         relation = self._user_relation(expr.table_name, expr.schema)
-        opaque = frozenset(getattr(expr, "opaque_columns", ()))
+        try:
+            opaque_columns = expr.opaque_columns
+        except AttributeError:
+            # Core's statement carries no type information: every column is
+            # treated as readable, which is the caller's only honest default.
+            opaque_columns = ()
+        opaque = frozenset(opaque_columns)
         select: List[Any] = []
         for index, column_name in enumerate(expr.columns, start=1):
             select.extend(
@@ -1276,7 +1294,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 table_name=expr.table_name,
                 schema=expr.schema,
                 columns=expr.columns,
-                opaque_columns=getattr(expr, "opaque_columns", ()),
+                opaque_columns=_opaque_columns_of(expr),
             )
         )
 
@@ -1379,7 +1397,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                     self,
                     "NULLIF",
                     CountFunction(self, column, distinct=True),
-                    Literal(self, 0, inline=True),
+                    Parameter(self, 0, inline=True),
                 )
             ],
             from_=source,

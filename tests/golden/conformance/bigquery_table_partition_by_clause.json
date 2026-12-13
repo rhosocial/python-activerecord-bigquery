@@ -1,0 +1,1 @@
+{"kind":"bigquery_table_partition_by_clause","params":{"partition_expression":null,"cluster_by":null}}

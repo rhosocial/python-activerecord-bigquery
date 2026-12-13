@@ -1,9 +1,11 @@
 """BigQuery synchronous backend implementation."""
 import builtins
 import logging
+import os
+import threading
 from typing import Any, Dict, List, Optional, Tuple
 
-from rhosocial.activerecord.backend.base import StorageBackend
+from rhosocial.activerecord.backend.base import StorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_execution_error, log_execution_start, log_execution_summary,
 )
@@ -22,8 +24,17 @@ from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
 from ..config import BigQueryConnectionConfig
 from ..dialect import BigQueryDialect
+from ..suggestion import (
+    BigQueryDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
+)
 from ..transaction import BigQueryTransactionManager
 from .qualified_names import BigQueryQualifiedNameMixin
+
+# One read timeout for every REST call. A stalled emulator used to hold a
+# teardown for 120s, leaving tables behind so the next CREATE collided and
+# every following teardown stalled again. Short, overridable for real GCP.
+_READ_TIMEOUT = float(os.environ.get("BIGQUERY_READ_TIMEOUT", "20"))
 
 
 class ExecutionSummaryCursor:
@@ -79,12 +90,12 @@ def _default_dataset_reference(config: Any) -> Optional[str]:
     ``jobs.query`` endpoint's ``defaultDataset`` takes a reference object, and
     both paths should agree on which namespace is meant.
     """
-    dataset = getattr(config, "dataset", None)
+    dataset = config.dataset
     if not dataset:
         return None
     if "." in dataset:
         return dataset
-    project = getattr(config, "project", None)
+    project = config.project
     return f"{project}.{dataset}" if project else dataset
 
 
@@ -126,11 +137,23 @@ _QUERY_MESSAGE_HINTS = (
 def _driver_status(error: Exception) -> Optional[int]:
     """Read the HTTP status a google.api_core exception carries.
 
-    ``google.api_core.exceptions`` set ``code`` to an ``http.HTTPStatus``;
+    ``google.api_core.exceptions`` declare ``code`` on the exception class;
     ``isinstance(code, int)`` is true because ``HTTPStatus`` is an ``int``
-    subclass. Non-driver exceptions answer ``None``.
+    subclass. Non-driver exceptions answer ``None`` without being probed.
     """
-    code = getattr(error, "code", None)
+    try:
+        from google.api_core.exceptions import GoogleAPIError
+    except ImportError:  # google-cloud-bigquery not installed
+        return None
+    code = None
+    if isinstance(error, GoogleAPIError):
+        # Status-bearing subclasses declare ``code`` on their class; the bare
+        # GoogleAPIError does not. Read the declaration instead of probing the
+        # instance for an attribute that may not exist.
+        for cls in type(error).__mro__:
+            if "code" in vars(cls):
+                code = vars(cls)["code"]
+                break
     if isinstance(code, int) and not isinstance(code, bool):
         return int(code)
     return None
@@ -297,7 +320,9 @@ def _translate_connect_error(error: Exception) -> ConnectionError:
     and the phase label.
     """
     translated = _translate_bigquery_error(error)
-    transient = bool(getattr(translated, "transient", False))
+    # DatabaseError declares ``transient`` as a class attribute, so the read is
+    # always defined and does not need a probing lookup.
+    transient = bool(translated.transient)
     return attach_diagnostics(
         ConnectionError(f"Failed to connect to BigQuery: {error}"),
         operation="connect",
@@ -325,7 +350,11 @@ def _classify_bigquery_error(error: Exception) -> str:
 
 
 class BigQueryBackend(
-    IntrospectorBackendMixin, BigQueryQualifiedNameMixin, StorageBackend
+    IntrospectorBackendMixin,
+    BigQueryQualifiedNameMixin,
+    BigQueryDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
+    StorageBackend,
 ):
     """BigQuery-specific backend (synchronous).
 
@@ -350,91 +379,168 @@ class BigQueryBackend(
             kwargs['connection_config'] = BigQueryConnectionConfig(**config_params)
         super().__init__(**kwargs)
         self._version = version
+        # Declared up front: connection state is read without reflection.
+        self._client = None
+        self._connected = False
+        # Serialises connect/disconnect/reconnect/ping. Re-entrant because
+        # ping() holds it while _reconnect() re-enters through connect().
+        self._connection_lock = threading.RLock()
         self._register_bigquery_adapters()
         # Monotonic per-column client-side PK counters (see insert()).
         self._pk_counters: Dict[Tuple, int] = {}
 
     def connect(self) -> None:
-        try:
-            from google.cloud import bigquery
-            from google.auth.credentials import AnonymousCredentials
-            from google.api_core.client_options import ClientOptions
-            config = self.config
-            endpoint = getattr(config, 'api_endpoint', None) or None
-            use_anonymous = getattr(config, 'use_anonymous_credentials', False)
-            client_options = ClientOptions(api_endpoint=endpoint) if endpoint else None
-            default_dataset = _default_dataset_reference(config)
-            # ``Client`` no longer takes a ``default_dataset`` argument; the
-            # dataset rides in the default query job configuration, which the
-            # client merges into every query that does not set one itself.
-            default_job_config = (
-                bigquery.QueryJobConfig(default_dataset=default_dataset)
-                if default_dataset
-                else None
-            )
-            if use_anonymous:
-                self._client = bigquery.Client(
-                    project=getattr(config, 'project', None) or 'test',
-                    credentials=AnonymousCredentials(),
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
+        with self._connection_lock:
+            # Two threads that both saw "no client" must not each create one:
+            # the second would overwrite the first and leak it.
+            if self._client is not None:
+                self._connected = True
+                return
+            try:
+                from google.cloud import bigquery
+                from google.auth.credentials import AnonymousCredentials
+                from google.api_core.client_options import ClientOptions
+                config = self.config
+                endpoint = config.api_endpoint or None
+                use_anonymous = config.use_anonymous_credentials
+                client_options = ClientOptions(api_endpoint=endpoint) if endpoint else None
+                default_dataset = _default_dataset_reference(config)
+                # ``Client`` no longer takes a ``default_dataset`` argument; the
+                # dataset rides in the default query job configuration, which the
+                # client merges into every query that does not set one itself.
+                default_job_config = (
+                    bigquery.QueryJobConfig(default_dataset=default_dataset)
+                    if default_dataset
+                    else None
                 )
-            elif getattr(config, 'credentials_path', None):
-                self._client = bigquery.Client.from_service_account_json(
-                    config.credentials_path,
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
-                )
-            elif getattr(config, 'credentials_json', None):
-                self._client = bigquery.Client.from_service_account_info(
-                    config.credentials_json,
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
-                )
-            else:
-                project = getattr(config, 'project', None)
-                self._client = bigquery.Client(
-                    project=project,
-                    client_options=client_options,
-                    default_query_job_config=default_job_config,
-                )
-            self._connected = True
-            self.log(logging.DEBUG, "Connected to BigQuery")
-        except Exception as e:
-            # The connection phase always surfaces ``ConnectionError``; the
-            # translator only decides whether the failure is transient.
-            raise _translate_connect_error(e) from e
+                if use_anonymous:
+                    self._client = bigquery.Client(
+                        project=config.project or 'test',
+                        credentials=AnonymousCredentials(),
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                elif config.credentials_path:
+                    self._client = bigquery.Client.from_service_account_json(
+                        config.credentials_path,
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                elif config.credentials_json:
+                    self._client = bigquery.Client.from_service_account_info(
+                        config.credentials_json,
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                else:
+                    project = config.project
+                    self._client = bigquery.Client(
+                        project=project,
+                        client_options=client_options,
+                        default_query_job_config=default_job_config,
+                    )
+                self._connected = True
+                self.log(logging.DEBUG, "Connected to BigQuery")
+            except Exception as e:
+                # The connection phase always surfaces ``ConnectionError``; the
+                # translator only decides whether the failure is transient.
+                raise _translate_connect_error(e) from e
 
     def disconnect(self) -> None:
-        if hasattr(self, '_client') and self._client:
+        """Drop the client, rolling an active transaction back first.
+
+        The client and the transaction manager are cleared in ``finally``
+        even when that rollback fails: keeping a dead client installed would
+        let the next statement run outside the caller's transaction.
+        """
+        with self._connection_lock:
+            client = self._client
+            manager = self._transaction_manager
+            if client is None:
+                self._client = None
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
+                self._connected = False
+                self.log(logging.DEBUG, "Disconnect called on already closed connection")
+                return
+
+            self.log(logging.INFO, "Disconnecting from BigQuery")
             try:
+                if manager is not None and manager.is_active:
+                    self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                    try:
+                        manager.rollback()
+                    except Exception as exc:  # noqa: BLE001 - the cleanup must still run
+                        self.log(
+                            logging.WARNING,
+                            f"Rollback during disconnect failed; the transaction outcome is "
+                            f"unknown and the manager is discarded: {exc}",
+                        )
                 # BigQuery client doesn't require explicit close
-                pass
-            except Exception as e:
-                self.log(logging.WARNING, f"Error disconnecting from BigQuery: {e}")
             finally:
                 self._client = None
+                self._connection = None
+                self._cursor = None
+                self._transaction_manager = None
                 self._connected = False
 
     def ping(self, reconnect: bool = True) -> bool:
-        if not hasattr(self, '_client') or self._client is None:
-            if reconnect:
-                self.connect()
-                return True
-            return False
-        try:
-            dataset_ref = self._client.dataset(getattr(self.config, 'dataset', None) or 'default')
-            list(self._client.list_dataset_refs(dataset_ref))
-            return True
-        except Exception:
-            if reconnect:
+        """Check that the client can still reach the service.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the session; replacing the
+                client would split the caller's work across two sessions.
+        """
+        with self._connection_lock:
+            if self._client is None:
+                if not reconnect:
+                    return False
+                ensure_reconnect_allowed(self, "ping")
                 try:
-                    self.disconnect()
                     self.connect()
                     return True
-                except Exception:
+                except ConnectionError as e:
+                    self.log(logging.WARNING, f"Reconnection failed during ping: {e}")
                     return False
-            return False
+            try:
+                dataset_ref = self._client.dataset(self.config.dataset or 'default')
+                list(self._client.list_dataset_refs(dataset_ref))
+                return True
+            except Exception as e:
+                self.log(logging.WARNING, f"BigQuery connection ping failed: {e}")
+                if not reconnect:
+                    return False
+                # Raises ConnectionLostError instead of returning False when a
+                # transaction owns the connection.
+                if self._reconnect():
+                    return True
+                self.log(logging.WARNING, "Failed to reconnect")
+                return False
+
+    def _reconnect(self) -> bool:
+        """Attempt to reconnect to BigQuery.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._client
+        with self._connection_lock:
+            # Another thread may have replaced the client while this one
+            # waited for the lock; reconnecting again would kill a healthy one.
+            if self._client is not None and self._client is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                self.disconnect()
+                self.connect()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as exc:
+                self.log(logging.WARNING, f"Reconnection failed: {exc}")
+                return False
 
     def _handle_error(self, error: Exception) -> None:
         """Translate a driver exception into a taxonomy error and raise it.
@@ -494,10 +600,10 @@ class BigQueryBackend(
         stable standard SQL feature set, so no dialect adjustments are made.
         Failures are logged but do not prevent usage.
         """
-        if not getattr(self, '_client', None):
+        if not self._client:
             return
         try:
-            dataset_name = getattr(self.config, 'dataset', None)
+            dataset_name = self.config.dataset
             if dataset_name:
                 self._client.get_dataset(dataset_name)
             else:
@@ -630,16 +736,16 @@ class BigQueryBackend(
                 framework errors pass through unchanged.
         """
         if options is not None:
-            column_adapters = column_adapters or getattr(options, 'column_adapters', None)
-            column_mapping = getattr(options, 'column_mapping', None)
-            if getattr(options, 'process_result_set', None) is not None:
+            column_adapters = column_adapters or options.column_adapters
+            column_mapping = options.column_mapping
+            if options.process_result_set is not None:
                 is_select = options.process_result_set
             else:
-                is_select = getattr(options, 'stmt_type', None) == StatementType.DQL
+                is_select = options.stmt_type == StatementType.DQL
         else:
             column_mapping = None
             is_select = sql.strip().upper().startswith(("SELECT", "WITH"))
-        stmt_type = getattr(options, 'stmt_type', None) if options is not None else None
+        stmt_type = options.stmt_type if options is not None else None
         if stmt_type is None:
             stmt_type = StatementType.DQL if is_select else StatementType.OTHER
         log_execution_start(self, sql, params, options)
@@ -654,7 +760,7 @@ class BigQueryBackend(
                 )
                 log_result_summary(self, stmt_type, sql, result, options)
                 return result
-            if not getattr(self, '_connected', False) or getattr(self, '_client', None) is None:
+            if not self._connected or self._client is None:
                 self.connect()
             job_config = self._build_job_config(params)
             job = self._client.query(sql, job_config=job_config)
@@ -699,8 +805,15 @@ class BigQueryBackend(
             raise DatabaseError(str(e)) from e
 
     @property
-    def transaction_manager(self):
-        return BigQueryTransactionManager(self)
+    def transaction_manager(self) -> BigQueryTransactionManager:
+        """The backend's one transaction manager.
+
+        It is created once: ``in_transaction`` reads its active flag, so a
+        fresh manager per access would always answer "not in a transaction".
+        """
+        if self._transaction_manager is None:
+            self._transaction_manager = BigQueryTransactionManager(self)
+        return self._transaction_manager
 
     @property
     def dialect(self) -> BigQueryDialect:
@@ -708,7 +821,7 @@ class BigQueryBackend(
         # rendered dataset-qualified (see BigQueryNamespaceMixin).
         return BigQueryDialect(
             version=self._version,
-            default_dataset=getattr(self.config, "dataset", None),
+            default_dataset=self.config.dataset,
         )
 
     def _create_introspector(self) -> Any:
@@ -807,8 +920,18 @@ class BigQueryBackend(
     def _rest_session(cls):
         if cls._REST_SESSION is None:
             import requests
+            from requests.adapters import HTTPAdapter
 
-            cls._REST_SESSION = requests.Session()
+            session = requests.Session()
+            # The emulator closes idle keep-alive connections. A shared pooled
+            # connection then comes back as ConnectionResetError(10054), which
+            # requests retries three times with backoff before surfacing. A
+            # fresh connection per call costs ~1ms on loopback and removes the
+            # whole failure cascade. No retries on a single-use connection.
+            session.headers["Connection"] = "close"
+            session.mount("http://", HTTPAdapter(max_retries=0))
+            session.mount("https://", HTTPAdapter(max_retries=0))
+            cls._REST_SESSION = session
         return cls._REST_SESSION
 
     def _execute_via_rest(self, sql: str, params: Optional[Tuple], is_select: bool,
@@ -819,15 +942,15 @@ class BigQueryBackend(
         # with an AsyncBigQueryBackend instance (see async fast path).
         session = BigQueryBackend._rest_session()
         endpoint = str(self.config.api_endpoint).rstrip("/")
-        project = getattr(self.config, "project", None) or "test"
+        project = self.config.project or "test"
         url = f"{endpoint}/bigquery/v2/projects/{project}/queries"
         request = {"query": sql, "useLegacySql": False, "timeoutMs": 30000, "maxResults": 10000}
         # Unqualified relation names (``users``, not ``test_query_basic.users``)
         # resolve through the request's default dataset, matching what the
         # client-side default job configuration does on the real endpoint.
-        dataset_name = getattr(self.config, "dataset", None)
+        dataset_name = self.config.dataset
         if dataset_name:
-            project_id = getattr(self.config, "project", None) or project
+            project_id = self.config.project or project
             request["defaultDataset"] = {
                 "projectId": project_id,
                 "datasetId": dataset_name,
@@ -837,7 +960,7 @@ class BigQueryBackend(
             # same role ``prepare_parameters`` plays in the DB-API pipeline):
             # e.g. list/dict values become JSON strings, matching the string
             # columns the emulator actually stores them in.
-            suggestions = self.get_default_adapter_suggestions()
+            suggestions = self.suggest_data_adapters().table
             converted = []
             for value in params:
                 suggestion = suggestions.get(type(value))
@@ -852,7 +975,7 @@ class BigQueryBackend(
             request["parameterMode"] = "POSITIONAL"
 
         start = _time.perf_counter()
-        response = session.post(url, json=request, timeout=(10, 120))
+        response = session.post(url, json=request, timeout=(10, _READ_TIMEOUT))
         duration = _time.perf_counter() - start
         body = response.json()
         if response.status_code != 200 or body.get("error"):
@@ -877,7 +1000,7 @@ class BigQueryBackend(
                 job_project = job_ref.get("projectId", project)
                 page_url = f"{endpoint}/bigquery/v2/projects/{job_project}/queries/{job_id}"
                 page = session.get(page_url, params={"pageToken": page_token, "maxResults": 10000},
-                                   timeout=(10, 120))
+                                   timeout=(10, _READ_TIMEOUT))
                 pbody = page.json()
                 if page.status_code != 200:
                     message = (pbody.get("error") or {}).get("message") or page.text
@@ -954,7 +1077,7 @@ class BigQueryBackend(
     def insert(self, options) -> QueryResult:
         from dataclasses import replace
 
-        pk = getattr(options, 'primary_key', None)
+        pk = options.primary_key
         data = options.data
         if pk and isinstance(pk, str) and data.get(pk) is None:
             new_id = self._next_pk_value(options.table, options.schema_name, pk)
@@ -975,7 +1098,7 @@ class BigQueryBackend(
     def bulk_insert(self, options) -> QueryResult:
         from dataclasses import replace
 
-        pk = getattr(options, 'primary_key', None)
+        pk = options.primary_key
         if pk and isinstance(pk, str) and options.rows:
             columns = list(options.columns or [])
             if pk not in columns:
@@ -1020,25 +1143,25 @@ class BigQueryBackend(
         # column itself is also the safe semantics.
         from rhosocial.activerecord.backend.base.operations import execution_log_context
         from rhosocial.activerecord.backend.expression import (
-            Column, Literal, UpdateStatement, ComparisonPredicate, InPredicate,
+            Column, Parameter, UpdateStatement, ComparisonPredicate, InPredicate,
         )
-        from rhosocial.activerecord.backend.expression.advanced_functions import CaseExpression
+        from rhosocial.activerecord.backend.expression.functions import CaseExpression
         from rhosocial.activerecord.backend.expression.objects import Table
 
         pk_col = Column(self.dialect, options.pk_column)
         assignments = {}
         for field_name, values in options.field_values.items():
             cases = []
-            for pk_val, field_val in zip(options.pk_values, values):
-                condition = ComparisonPredicate(self.dialect, "=", pk_col, Literal(self.dialect, pk_val))
-                result_expr = Literal(self.dialect, field_val)
+            for pk_val, field_val in zip(options.pk_values, values):  # noqa: B905 - Python 3.8 has no zip(strict=)
+                condition = ComparisonPredicate(self.dialect, "=", pk_col, Parameter(self.dialect, pk_val))
+                result_expr = Parameter(self.dialect, field_val)
                 cases.append((condition, result_expr))
             assignments[field_name] = CaseExpression(
                 self.dialect, cases=cases, else_result=Column(self.dialect, field_name),
             )
 
-        pk_literals = Literal(self.dialect, options.pk_values)
-        where_predicate = InPredicate(self.dialect, pk_col, pk_literals)
+        pk_parameters = Parameter(self.dialect, options.pk_values)
+        where_predicate = InPredicate(self.dialect, pk_col, pk_parameters)
         update_expr = UpdateStatement(
             dialect=self.dialect,
             # One construction whether or not a dataset was given. The
@@ -1064,7 +1187,7 @@ class BigQueryBackend(
         if result.affected_rows == 0 and self._is_emulator_mode():
             # The emulator reports no DML row count; the statement touched
             # exactly the rows whose pk was in the batch.
-            result.affected_rows = len(getattr(options, "pk_values", None) or [])
+            result.affected_rows = len(options.pk_values or [])
         return result
 
     # -- Emulator DML row-count fallback -----------------------------------------
@@ -1074,7 +1197,7 @@ class BigQueryBackend(
     # as a ``SELECT COUNT(*)`` probe before the mutation.
 
     def _is_emulator_mode(self) -> bool:
-        return bool(getattr(self.config, 'api_endpoint', None))
+        return bool(self.config.api_endpoint)
 
     def _count_matching(self, table: str, schema_name: Optional[str], where) -> Optional[int]:
         if where is None:
@@ -1113,56 +1236,6 @@ class BigQueryBackend(
             result.affected_rows = matched
         return result
 
-    def get_default_adapter_suggestions(self) -> Dict:
-        """Core defaults, completed by the pairs this backend's driver accepts.
-
-        The core table is the base (``super().get_default_adapter_suggestions``);
-        the pairs below are this backend's own answers and replace the core
-        entry for the same Python type.  The neutral families are carried as
-        text here (``STRING``), because the BigQuery client binds a ``str``
-        scalar natively and the emulator's column set has no array/dict
-        transport for them beyond the explicit adapters.
-        """
-        from datetime import datetime
-        from decimal import Decimal
-
-        from rhosocial.activerecord.backend.adapters.bitstring import BitString
-        from rhosocial.activerecord.backend.adapters.geometry import Geometry
-        from rhosocial.activerecord.backend.adapters.network import MacAddress
-        from rhosocial.activerecord.backend.adapters.range import Multirange, Range
-        from rhosocial.activerecord.backend.adapters.vector import Vector
-        from rhosocial.activerecord.backend.base.type_adaption import (
-            TypeAdaptionMixin,
-            merge_adapter_suggestions,
-        )
-
-        # ``AsyncBigQueryBackend`` is a separate hierarchy that reuses this
-        # method unbound, so a zero-argument ``super()`` cannot resolve there;
-        # naming the mixin that defines the core table works for both classes.
-        base = TypeAdaptionMixin.get_default_adapter_suggestions(self)
-
-        # (python type, preferred driver-side type)
-        # list prefers the native ARRAY transport: the client binds a Python list
-        # for ``ARRAY<T>`` columns and returns one, which is the carrier the
-        # shared suite declares where the dialect renders ARRAY.  dict prefers
-        # the JSON string transport, because JSON columns are STRING/JSON and
-        # the emulator-backed testbed does not exercise native STRUCT bindings.
-        type_mappings = [
-            (list, list),
-            (dict, str),
-            (Decimal, Decimal),  # BIGNUMERIC
-            (datetime, str),     # TIMESTAMP
-            # Neutral families: carried as canonical text in STRING columns.
-            (Geometry, str),
-            (Vector, str),
-            (BitString, str),
-            (Range, str),
-            (Multirange, str),
-            (MacAddress, str),
-        ]
-
-        return merge_adapter_suggestions(base, type_mappings, self.adapter_registry)
-
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.
 
@@ -1172,13 +1245,13 @@ class BigQueryBackend(
         Two sources the backend already owns are combined: the adapter registry
         (every adapter registered for this backend, including ones that carry
         no default suggestion) and the adapters named by
-        :meth:`get_default_adapter_suggestions`. Instances are deduplicated by
+        :meth:`suggest_data_adapters`. Instances are deduplicated by
         class -- ``(module, qualname)`` -- and sorted by that pair, so the order
         is deterministic and a new list is returned on every call.
         """
         adapters = list(self.adapter_registry.get_all_adapters().values())
         adapters.extend(
-            suggestion[0] for suggestion in self.get_default_adapter_suggestions().values()
+            suggestion[0] for suggestion in self.suggest_data_adapters().table.values()
         )
         unique: Dict[Tuple[str, str], SQLTypeAdapter] = {}
         for adapter in adapters:
@@ -1189,14 +1262,14 @@ class BigQueryBackend(
     def _register_bigquery_adapters(self):
         from ..adapters import (
             BigQueryBitStringAdapter, BigQueryGeometryAdapter,
-            BigQueryMacAddressAdapter, BigQueryRangeAdapter,
+            BigQueryIPAddressAdapter, BigQueryMacAddressAdapter, BigQueryRangeAdapter,
             BigQueryStructAdapter, BigQueryArrayAdapter,
             BigQueryJSONAdapter, BigQueryDecimalAdapter,
             BigQueryTimestampAdapter, BigQueryVectorAdapter,
         )
         for adapter in [
             BigQueryBitStringAdapter(), BigQueryGeometryAdapter(),
-            BigQueryMacAddressAdapter(), BigQueryRangeAdapter(),
+            BigQueryIPAddressAdapter(), BigQueryMacAddressAdapter(), BigQueryRangeAdapter(),
             BigQueryStructAdapter(), BigQueryArrayAdapter(),
             BigQueryJSONAdapter(), BigQueryDecimalAdapter(),
             BigQueryTimestampAdapter(), BigQueryVectorAdapter(),

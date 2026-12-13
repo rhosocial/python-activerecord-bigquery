@@ -9,7 +9,8 @@ except ImportError:
 
 import pytest
 
-from rhosocial.activerecord.backend.expression.core import Column, Literal
+from rhosocial.activerecord.backend.expression.column_types.column import Column
+from rhosocial.activerecord.backend.expression.value_types.parameter import Parameter
 from rhosocial.activerecord.backend.expression import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements import (
     ColumnCheckConstraint,
@@ -26,14 +27,13 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableUniqueConstraint,
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_partition import (
-    PartitionClause,
-    PartitionStrategy,
+    PartitionByRangeClause,
 )
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 from rhosocial.activerecord.backend.expression.types import JsonType, VarCharType
 from rhosocial.activerecord.base import (
     CollationAttribute,
-    DDLSource,
+    ModelDDLDeclaration,
     IdentityAttribute,
     UseColumn,
     UseColumnAttributes,
@@ -58,7 +58,7 @@ UNIQUE_CONSTRAINT = UseConstraint(
     name="uq_value",
 )
 CHECK_CONDITION = ComparisonPredicate(
-    None, "=", Column(None, "physical_value"), Literal(None, "active")
+    None, "=", Column(None, "physical_value"), Parameter(None, "active")
 )
 CHECK_CONSTRAINT = UseConstraint(
     ColumnCheckConstraint,
@@ -103,7 +103,7 @@ TABLE_CONSTRAINT_TWO = TableConstraint(
     branch=TableCheckConstraint(
         None,
         ComparisonPredicate(
-            None, "=", Column(None, "physical_value"), Literal(None, "active")
+            None, "=", Column(None, "physical_value"), Parameter(None, "active")
         ),
     ),
     name="ck_physical_quantity",
@@ -125,9 +125,8 @@ TABLE_OPTIONS = (
     CreateTableOptions(None),
 )
 STORAGE_OPTIONS = StorageOptionsExpression(None, {"engine": "MergeTree"})
-TABLE_PARTITION = PartitionClause(
+TABLE_PARTITION = PartitionByRangeClause(
     None,
-    PartitionStrategy.RANGE,
     [Column(None, "physical_value")],
 )
 TABLE_INHERITS = ["parent_a", "parent_b"]
@@ -288,7 +287,7 @@ PLAIN_MODEL_CLASSES = (PlainModel, AsyncPlainModel)
 
 
 def _assert_declaration_model(model):
-    assert isinstance(model, DDLSource)
+    assert isinstance(model, ModelDDLDeclaration)
     assert model.table_name().startswith("ddl_source_declarations")
     assert model.schema_name() == "analytics"
     assert model.primary_key_columns() == ("record_id",)
@@ -392,9 +391,9 @@ def _assert_declaration_model(model):
     assert model.table_partition().keys[0].name == "physical_value"
     assert model.table_inherits() is TABLE_INHERITS
     assert model.table_tablespace() == TABLE_TABLESPACE
-    # Statement-class selection is no longer part of the DDLSource contract:
+    # Statement-class selection is no longer part of the ModelDDLDeclaration contract:
     # the rebuilt core derives the statement from the model's declarations
-    # (``DDLSource`` answers what is declared, never how it is rendered).
+    # (``ModelDDLDeclaration`` answers what is declared, never how it is rendered).
     assert model.table_constraints() == TABLE_CONSTRAINTS
     assert all(
         actual is expected
@@ -446,7 +445,7 @@ def _assert_batch_interfaces(model):
 
 
 def _assert_plain_defaults(model):
-    assert isinstance(model, DDLSource)
+    assert isinstance(model, ModelDDLDeclaration)
     assert model.ddl_field_names() == ("id", "value")
     assert model.column_type("value") is None
     assert model.column_data_type("value") is None

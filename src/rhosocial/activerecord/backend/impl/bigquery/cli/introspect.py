@@ -1,7 +1,7 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/cli/introspect.py
-"""The introspection subcommands: the catalogue questions, the engine's own
-``partitions`` family, the routines family, and the nine families the
-dialect answers or declines.
+"""The introspection subcommands: the catalogue questions, one table's
+partition state, the routines family, and the nine families the dialect
+answers or declines.
 
 Each one wires ``backend.introspector`` to an output format:
 
@@ -13,7 +13,7 @@ Command                   Introspector question
 ``columns NAME``          ``list_columns()``
 ``datasets``              ``list_datasets()`` (the SCHEMATA view)
 ``database``              ``get_database_info()`` (@@project_id)
-``partitions NAME``       ``list_partitions()`` (PARTITIONS view)
+``partitions NAME``       ``get_partition_state()`` (neutral state)
 ``column-profiles NAME``  ``list_column_data_profiles()``
 ``value-samples NAME``    ``sample_column_values()``
 ``join-coverage NAME``    ``estimate_join_coverage()``
@@ -58,7 +58,7 @@ from .connection import (
 )
 from .output import OUTPUT_CHOICES, create_provider
 
-#: Subcommand -> the dialect capability switch that decides whether the
+#: Subcommand -> the dialect support switch that decides whether the
 #: connected project can answer it.
 #:
 #: The advertised list is derived from this mapping, so a subcommand cannot
@@ -71,10 +71,11 @@ from .output import OUTPUT_CHOICES, create_provider
 #: Two questions sit beside them that this backend answers on its own.
 #: ``database`` is the project-level question -- the documented
 #: ``@@project_id`` system variable, which names no dataset -- and
-#: ``partitions`` is the engine's own: ``INFORMATION_SCHEMA.PARTITIONS``
-#: answers one row per partition of one table, which no core family covers.
-#: Both are declared by the dialect, so a CLI that could not ask them would
-#: be "answerable but unaskable", the defect §6 exists to prevent.
+#: ``partitions`` is this backend's one-table partition question, answered
+#: in core's neutral ``PartitionState`` shape from ``PARTITIONS``, the raw
+#: ``COLUMNS`` answer and ``TABLE_OPTIONS``. Both are declared by the
+#: dialect, so a CLI that could not ask them would be "answerable but
+#: unaskable", the defect §6 exists to prevent.
 #:
 #: BigQuery declares three of the families beyond its catalogue and its
 #: partitions view: the three that read the *rows* (a profile, a value
@@ -93,7 +94,7 @@ _TYPE_CAPABILITIES = {
     "columns": "supports_column_introspection",
     "datasets": "supports_dataset_introspection",
     "database": "supports_database_info",
-    "partitions": "supports_partition_info",
+    "partitions": "supports_partition_metadata_introspection",
     "unused-indexes": "supports_unused_indexes_detection",
     "table-stats": "supports_table_stats",
     "runtime": "supports_runtime_stats",
@@ -151,9 +152,7 @@ _NAME_RULE = {
 #: The subcommands that act on a named object, so they carry the positional
 #: name the others do not. Derived from the rule table rather than written a
 #: second time: one decision, read by the parser and by the validator alike.
-_NAME_COMMANDS = tuple(
-    name for name, rule in _NAME_RULE.items() if rule == "required"
-)
+_NAME_COMMANDS = tuple(name for name, rule in _NAME_RULE.items() if rule == "required")
 
 #: The subcommands that can also answer for one named object but answer the
 #: whole family without it. ``routines`` narrows to one routine when a name
@@ -161,9 +160,7 @@ _NAME_COMMANDS = tuple(
 #: declines the dependency family, so both of its spellings reach the same
 #: refusal -- but the name still has to parse, or the refusal would be
 #: argparse's instead of the capability answer.
-_OPTIONAL_NAME_COMMANDS = tuple(
-    name for name, rule in _NAME_RULE.items() if rule == "optional"
-)
+_OPTIONAL_NAME_COMMANDS = tuple(name for name, rule in _NAME_RULE.items() if rule == "optional")
 
 _EPILOG = """Examples:
   # Every dataset in the project, and the project itself
@@ -290,11 +287,12 @@ _HELP = {
     # refusal -- the connection already names the project, and the CLI can
     # report it.
     "database": "Report the project this run is connected to",
-    # The engine's own family: one row per partition, with the rows and the
-    # bytes each holds. Core's per-table storage minimum is one slot this
-    # reduces its sums onto; the partition rows are finer than that and stay
-    # here where the dialect declares them.
-    "partitions": "List one table's partitions, with their sizes",
+    # The engine's own family, answered in core's neutral shape: the partition
+    # scheme, the key and one bound per partition. Core's per-table storage
+    # minimum is a different reduction of the same view; the neutral state is
+    # where "not partitioned" is one answer (``scheme=None``) instead of a
+    # placeholder row.
+    "partitions": "Report one table's partition scheme and its partitions",
     # The four operational families: declined here, so the help says what
     # the subcommand is for and the gate says it cannot be answered.
     "unused-indexes": "Indexes with no recorded use (not supported by BigQuery)",
@@ -349,7 +347,7 @@ def handle(args):
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
     backend = _build_backend(args)
 
-    if args.use_async:
+    if args.is_async:
         asyncio.run(_run_async(args, backend, provider))
     else:
         _run_sync(args, backend, provider)
@@ -365,7 +363,7 @@ def _build_backend(args):
     )
 
     config = resolve_connection_config_from_args(args)
-    backend_class = AsyncBigQueryBackend if args.use_async else BigQueryBackend
+    backend_class = AsyncBigQueryBackend if args.is_async else BigQueryBackend
     return backend_class(connection_config=config)
 
 
@@ -400,15 +398,17 @@ def _validate_name(args) -> None:
     question that forgot would answer a wider question than the one asked
     and look successful doing it.
 
-    The name is read with ``getattr`` because the parser only declares the
-    positional for the subcommands that have one, so an absent attribute is
-    "no name was given" rather than an error. A *missing* name is an
-    incomplete invocation and leaves with 1, the code a missing ``--dataset``
-    gets; a name the command has no question for is a request this command
-    declines and leaves with 2.
+    The parser declares the positional only for subcommands that have one, so
+    an absent attribute is read as "no name was given" rather than an error. A
+    *missing* name is an incomplete invocation and leaves with 1, the code a
+    missing ``--dataset`` gets; a name the command has no question for is a
+    request this command declines and leaves with 2.
     """
     rule = _NAME_RULE.get(args.command)
-    name = getattr(args, "name", None)
+    try:
+        name = args.name
+    except AttributeError:
+        name = None
     if rule == "required" and not name:
         print(
             f"Error: a table name is required for the '{args.command}' command",
@@ -426,7 +426,10 @@ def _validate_name(args) -> None:
 
 def _require_column(command: str, args) -> str:
     """The ``--column`` a value listing or an overlap measurement needs."""
-    column = getattr(args, "column", None)
+    try:
+        column = args.column
+    except AttributeError:
+        column = None
     if not column:
         print(
             f"Error: --column is required for the '{command}' command",
@@ -438,7 +441,10 @@ def _require_column(command: str, args) -> str:
 
 def _require_right_table(args) -> str:
     """The ``--right-table`` an overlap measurement needs."""
-    right_table = getattr(args, "right_table", None)
+    try:
+        right_table = args.right_table
+    except AttributeError:
+        right_table = None
     if not right_table:
         print(
             "Error: --right-table and --right-column are required for the "
@@ -451,7 +457,10 @@ def _require_right_table(args) -> str:
 
 def _require_right_column(args) -> str:
     """The ``--right-column`` an overlap measurement needs."""
-    right_column = getattr(args, "right_column", None)
+    try:
+        right_column = args.right_column
+    except AttributeError:
+        right_column = None
     if not right_column:
         print(
             "Error: --right-table and --right-column are required for the "
@@ -471,13 +480,23 @@ def _refuse_unused_arguments(args) -> None:
     takes a column read ``--column``, and only ``join-coverage`` reads the
     two right-hand names, so only they may be given them.
 
-    The flags are read with ``getattr`` because the handler is also driven
-    with hand-built namespaces (the offline tests), which carry no flags at
-    all -- an absent attribute is "not given", not an error.
+    The handler is also driven with hand-built namespaces (the offline
+    tests), which carry no flags at all -- an absent attribute is "not
+    given", not an error. Each declared flag is read directly and an absent
+    one is handled explicitly.
     """
-    column = getattr(args, "column", None)
-    right_table = getattr(args, "right_table", None)
-    right_column = getattr(args, "right_column", None)
+    try:
+        column = args.column
+    except AttributeError:
+        column = None
+    try:
+        right_table = args.right_table
+    except AttributeError:
+        right_table = None
+    try:
+        right_column = args.right_column
+    except AttributeError:
+        right_column = None
 
     if column is not None and args.command not in _COLUMN_COMMANDS:
         print(
@@ -509,13 +528,24 @@ def _require_capability(backend, args) -> None:
     switch = _TYPE_CAPABILITIES.get(args.command)
     if switch is None:
         return
-    dialect = getattr(backend, "dialect", None)
-    if dialect is None:
+    try:
+        dialect = backend.dialect
+    except AttributeError:
         # A stub standing in for the backend (the offline CLI tests) has no
         # dialect to ask; a real one always does.
         return
-    supported = getattr(dialect, switch, None)
-    if supported is None or supported():
+    # The switch is a declared dialect probe, named by the family table above.
+    # Resolve it through the class MRO instead of probing the instance.
+    descriptor = None
+    for cls in type(dialect).__mro__:
+        descriptor = vars(cls).get(switch)
+        if descriptor is not None:
+            break
+    if descriptor is None:
+        return
+    # Bind the declared descriptor (plain method, staticmethod or classmethod)
+    # once, then call the bound probe with no extra argument.
+    if descriptor.__get__(dialect, type(dialect))():
         return
     print(
         f"Error: {args.command} introspection is not supported by this server",
@@ -585,16 +615,14 @@ def _questions(args) -> Dict[str, Callable[[Any], Any]]:
         ),
         "views": lambda introspector: introspector.list_views(schema=schema),
         "routines": _routines,
-        "columns": lambda introspector: introspector.list_columns(
-            args.name, schema=schema
-        ),
+        "columns": lambda introspector: introspector.list_columns(args.name, schema=schema),
         "datasets": lambda introspector: introspector.list_datasets(),
         "database": _database_info,
-        # One table, one partition row each: the name is required because the
-        # question filters partitions by it, and a name-less ``PARTITIONS``
-        # read is the dataset-wide one the storage reducer asks rather than
+        # One table, one neutral partition record: the name is required because
+        # the question is about one table, and a name-less ``PARTITIONS`` read
+        # is the dataset-wide question the storage reducer asks rather than
         # this family.
-        "partitions": lambda introspector: introspector.list_partitions(
+        "partitions": lambda introspector: introspector.get_partition_state(
             args.name, schema=schema
         ),
         "unused-indexes": _unused_indexes,
@@ -643,13 +671,17 @@ def _report(result: Any, args, provider) -> None:
     together -- columns and primary key -- are now the ``columns`` command
     and the key columns it reports.
     """
-    if args.command == "routines" and getattr(args, "name", None):
+    try:
+        routine_name = args.name
+    except AttributeError:
+        routine_name = None
+    if args.command == "routines" and routine_name:
         # A named-routine answer is one record, not a listing. ``None`` is
         # "the dataset has no routine with that name", which is not an empty
         # listing and should not exit 0 with a blank table.
         if result is None:
             print(
-                f"Error: no routine named '{args.name}' in the dataset",
+                f"Error: no routine named '{routine_name}' in the dataset",
                 file=sys.stderr,
             )
             sys.exit(1)
@@ -715,6 +747,22 @@ def _report(result: Any, args, provider) -> None:
         )
         return
 
+    if args.command == "partitions":
+        # The neutral answer, printed as one record: the scheme, the key and
+        # the bounds are core's shape, whatever backend answered.
+        # ``get_partition_state`` always returns a ``PartitionState``; an
+        # unpartitioned table answers the empty one (``scheme`` null), so it
+        # prints as a record rather than a blank listing, which would read as
+        # "partitioned, with no partitions".
+        state = result
+        record = {
+            "table_name": args.name,
+            "schema": _schema_arg(args),
+            **_serialize_for_output(state),
+        }
+        provider.display_results([record], title=_TITLES.get(args.command, args.command.title()))
+        return
+
     title = _TITLES.get(args.command, args.command.title())
     provider.display_results(_serialize_for_output(list(result)), title=title)
 
@@ -755,7 +803,7 @@ def _run_sync(args, backend, provider) -> None:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
     finally:
-        if getattr(backend, "_client", None):
+        if backend._client:
             backend.disconnect()
 
 
@@ -778,7 +826,7 @@ async def _run_async(args, backend, provider) -> None:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
     finally:
-        if getattr(backend, "_client", None):
+        if backend._client:
             await backend.disconnect()
 
 

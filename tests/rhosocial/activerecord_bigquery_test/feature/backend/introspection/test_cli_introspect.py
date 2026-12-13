@@ -17,6 +17,7 @@ help and what the dispatch must carry.
 import json
 
 import pytest
+
 from rhosocial.activerecord.backend.introspection.types import (
     ColumnNullable,
     IndexColumnInfo,
@@ -26,6 +27,9 @@ from rhosocial.activerecord.backend.introspection.types import (
     IntrospectionDatabaseInfo,
     IntrospectionTableInfo,
     IntrospectionViewInfo,
+    PartitionBound,
+    PartitionScheme,
+    PartitionState,
     TableType,
 )
 
@@ -33,9 +37,16 @@ from rhosocial.activerecord.backend.impl.bigquery import cli as cli_package
 from rhosocial.activerecord.backend.impl.bigquery.__main__ import main
 from rhosocial.activerecord.backend.impl.bigquery.cli import introspect as cli_introspect
 from rhosocial.activerecord.backend.impl.bigquery.introspection.types import (
-    BigQueryPartitionInfo,
     BigQueryRoutineInfo,
 )
+from support.rich_env import no_rich
+
+#: These assertions are about the report itself -- the rows a listing carries,
+#: the method that answered, the argument that arrived -- which is the JSON
+#: deliverable of the no-rich run. With rich the default ``-o table`` replaces
+#: that text, so the content lives here and the rendering smoke lives in
+#: ``test_cli_rich_smoke.py``.
+pytestmark = no_rich
 
 
 class _FakeIntrospector:
@@ -170,20 +181,17 @@ class _FakeIntrospector:
             },
         )
 
-    def list_partitions(self, table_name, schema=None):
-        self.calls.append(("list_partitions", table_name, schema))
-        return [
-            BigQueryPartitionInfo(
-                table_name=table_name,
-                partition_id="20260101",
-                table_catalog="my-project",
-                table_schema=schema,
-                total_rows=120,
-                total_logical_bytes=2048,
-                total_billable_bytes=4096,
-                storage_tier="ACTIVE",
-            )
-        ]
+    def get_partition_state(self, table_name, schema=None, include_stats=False):
+        self.calls.append(("get_partition_state", table_name, schema))
+        if table_name != "orders":
+            return PartitionState()
+        return PartitionState(
+            scheme=PartitionScheme.RANGE,
+            key_expression="created",
+            key_columns=("created",),
+            bounds=(PartitionBound(name="20260101", row_count=120, size_bytes=4096),),
+            raw={"require_partition_filter": True, "clustering_columns": []},
+        )
 
 
 class _FakeBackend:
@@ -237,6 +245,13 @@ def test_every_subcommand_is_registered():
     from rhosocial.activerecord.backend.impl.bigquery.cli import COMMAND_NAMES
 
     assert set(COMMAND_NAMES) == {
+        "info",
+        "query",
+        "named-expression",
+        "named-procedure",
+        "named-procedure-graph",
+        "named-migration",
+        "named-connection",
         "tables",
         "views",
         "routines",
@@ -252,12 +267,19 @@ def test_every_subcommand_is_registered():
         "column-profiles",
         "value-samples",
         "join-coverage",
+        "status",
     }
 
 
 def test_get_handler_routes_each_introspection_command():
-    for name in cli_package.COMMAND_NAMES:
+    for name in cli_introspect.INTROSPECT_TYPES:
         assert cli_package.get_handler(name) is cli_introspect.handle
+
+
+def test_get_handler_routes_info_command():
+    from rhosocial.activerecord.backend.impl.bigquery.cli import info as cli_info
+
+    assert cli_package.get_handler("info") is cli_info.handle
 
 
 def test_get_handler_refuses_an_unknown_command():
@@ -361,11 +383,20 @@ def test_tables_as_tsv(built, capsys):
     assert "orders\tmy_dataset\tBASE_TABLE" in out
 
 
-def test_tables_as_table(built, capsys):
-    """``table`` is the default format; without rich it degrades to json."""
+def test_the_default_format_is_json_without_rich(built, capsys):
+    """Without rich the default ``-o table`` degrades to JSON.
+
+    This exercises the real default rather than a format the test asked for:
+    the factory's documented fallback is what the no-rich environment offers,
+    and the appearance of the rich alternative is the smoke module's claim.
+    Reading a cell out of a rendered table is not a stable assertion either --
+    the console lays the table out to its own width and truncates wide rows --
+    so the content assertions stay here, against JSON.
+    """
     _run(["tables"])
-    out = capsys.readouterr().out
-    assert "orders" in out
+    payload = json.loads(capsys.readouterr().out)
+    assert [row["name"] for row in payload] == ["orders", "recent_orders"]
+    assert built[0].introspector.calls == [("list_tables", None, False)]
 
 
 def test_views_lists_views_as_json(built, capsys):
@@ -467,12 +498,34 @@ def test_database_reports_the_project_as_json(built, capsys):
     assert built[0].introspector.calls == [("get_database_info",)]
 
 
-def test_partitions_lists_one_tables_partitions_as_json(built, capsys):
+def test_partitions_renders_one_neutral_state_record_as_json(built, capsys):
+    """The partitions family prints core's neutral shape, not a backend row.
+
+    One record, not a listing: the scheme, the key and the bounds are the
+    neutral answer, and the table the question named is carried on the
+    record so the output is self-describing.
+    """
     _run(["partitions", "orders", "--dataset", "my_dataset", "-o", "json"])
     payload = json.loads(capsys.readouterr().out)
-    assert payload[0]["partition_id"] == "20260101"
-    assert payload[0]["total_billable_bytes"] == 4096
-    assert built[0].introspector.calls == [("list_partitions", "orders", "my_dataset")]
+    assert len(payload) == 1
+    assert payload[0]["table_name"] == "orders"
+    assert payload[0]["schema"] == "my_dataset"
+    assert payload[0]["scheme"] == "range"
+    assert payload[0]["key_columns"] == ["created"]
+    assert payload[0]["bounds"][0]["name"] == "20260101"
+    assert payload[0]["bounds"][0]["row_count"] == 120
+    assert built[0].introspector.calls == [("get_partition_state", "orders", "my_dataset")]
+
+
+def test_a_table_that_is_not_partitioned_reports_a_null_scheme(built, capsys):
+    """An empty ``PartitionState`` is the answer for "not partitioned", and it
+    prints as ``scheme: null`` -- a blank listing would read as a partitioned
+    table that happens to have no partitions."""
+    _run(["partitions", "payments", "--dataset", "my_dataset", "-o", "json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert payload[0]["scheme"] is None
+    assert payload[0]["bounds"] == []
+    assert built[0].introspector.calls == [("get_partition_state", "payments", "my_dataset")]
 
 
 # ---------------------------------------------------------------------------
@@ -480,13 +533,11 @@ def test_partitions_lists_one_tables_partitions_as_json(built, capsys):
 # ---------------------------------------------------------------------------
 
 
-
 def test_columns_without_a_name_exits_non_zero(capsys):
     with pytest.raises(SystemExit) as exc_info:
         _run(["columns", "-o", "json"])
     assert exc_info.value.code == 2
     assert "required" in capsys.readouterr().err
-
 
 
 def test_a_value_error_from_the_introspector_exits_non_zero(built, capsys, monkeypatch):

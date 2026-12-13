@@ -2,23 +2,6 @@
 from typing import Any, Dict, Optional, Tuple
 
 from rhosocial.activerecord.backend.dialect.base import SQLDialectBase
-from rhosocial.activerecord.backend.dialect.protocols import (
-    CTESupport, FilterClauseSupport, WindowFunctionSupport, MergeSupport,
-    AdvancedGroupingSupport, ArraySupport, ExplainSupport,
-    QualifyClauseSupport, UpsertSupport, LateralJoinSupport,
-    JoinSupport,
-    # The object protocols derive from NamespaceSupport, so a subclass has to
-    # precede its base: C3 will not accept NamespaceSupport ahead of them.
-    ViewObjectSupport, IndexObjectSupport,
-    ConstraintSupport, IntrospectionSupport, TransactionControlSupport,
-    SQLFunctionSupport, JSONSupport, TruncateSupport,
-    # One protocol per TYPE / DOMAIN statement, in place of the two umbrella
-    # protocols this backend used to inherit. BigQuery supports none of them,
-    # and each switch answers False through the core mixins above.
-    CreateTypeSupport, AlterTypeSupport, DropTypeSupport,
-    CreateDomainSupport, AlterDomainSupport, DropDomainSupport,
-    NamespaceSupport,
-)
 from rhosocial.activerecord.backend.dialect.mixins import (
     CTEMixin, WindowFunctionMixin, JSONMixin,
     ArrayMixin, ExplainMixin, MergeMixin,
@@ -28,20 +11,20 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     # Core generic mixins (backend-agnostic implementations)
     PredicateMixin, ExpressionMixin, DQLMixin, DMLMixin,
     SetOperationMixin, DateTimeMixin,
-    DDLColumnMixin, DDLTypeMixin, UserDefinedTypeMixin, DomainMixin,
-    TransactionControlMixin, CollationMixin,
+    DDLColumnMixin, ColumnAttributeMixin, DataTypeMixin, UserDefinedTypeMixin,
+    DomainMixin, TransactionControlMixin, CollationMixin,
     # The two auto-increment mechanisms: BigQuery declares the parameterised
     # identity clause through BigQueryIdentityColumnMixin, and inherits
-    # AutoIncrementMixin so the parameterless AUTO_INCREMENT marker refuses
+    # AutoIncrementColumnMixin so the parameterless AUTO_INCREMENT marker refuses
     # through its probe (False) rather than through a missing formatter.
-    IdentityColumnMixin, AutoIncrementMixin,
+    IdentityColumnMixin, AutoIncrementColumnMixin,
     RelationSourceMixin,
     # One format_<kind>_object per catalogue kind, all of them core's spelling,
     # and NamespaceMixin for the levels behind them. BigQuery overrides none.
-    TableNameMixin, ViewNameMixin, MaterializedViewNameMixin,
-    ForeignTableNameMixin, IndexNameMixin, SequenceNameMixin,
-    TriggerNameMixin, FunctionNameMixin, ProcedureNameMixin,
-    TypeNameMixin, DomainNameMixin, SynonymNameMixin,
+    TableObjectMixin, ViewObjectMixin, MaterializedViewObjectMixin,
+    ForeignTableObjectMixin, IndexObjectMixin, SequenceObjectMixin,
+    TriggerObjectMixin, RoutineObjectMixin,
+    TypeObjectMixin, SynonymObjectMixin,
     SchemaNameMixin, DatabaseNameMixin, PropertyGraphNameMixin,
     NamespaceMixin,
     # ``LPAD``/``RPAD``/``REPEAT`` are nodes with default formatters, and
@@ -53,29 +36,60 @@ from rhosocial.activerecord.backend.dialect.mixins import (
     # BigQueryTrimMixin (below) for the reason documented there.
     LpadMixin, RepeatMixin, RpadMixin,
 )
-from .protocols import (
-    BigQueryArraySupport,
-    BigQueryColumnQualificationSupport,
-    BigQueryGeographySupport,
-    BigQueryJSONSupport,
-    BigQueryMaterializedViewSupport,
-    BigQuerySchemaSupport,
-    BigQueryStructSupport,
-)
 from .mixins import (
     BigQueryStructMixin, BigQueryArrayMixin,
     BigQueryJSONMixin, BigQueryGeographyMixin,
     # New mixins from dialect.py split
     BigQueryTypeSupportMixin,
+    # One module per capability domain. The module leaf is the group name the
+    # capability resolver reads, so these replace BigQueryCapabilityMixin --
+    # one class that carried a member from each of a dozen domains and therefore
+    # resolved to a catch-all group named capabilities.
+    BigQueryAdvancedGroupingMixin,
+    BigQueryAutoIncrementMixin,
+    BigQueryCTEMixin,
+    BigQueryDateTimeMixin,
+    BigQueryExplainMixin,
+    BigQueryGeneratedColumnMixin,
+    BigQueryJSONOperationsMixin,
+    BigQueryMergeMixin,
+    BigQueryPredicateMixin,
+    BigQueryQualifyClauseMixin,
+    BigQuerySetOperationMixin,
+    BigQueryTableMixin,
+    BigQueryTruncateMixin,
+    BigQueryUpsertMixin,
+    BigQueryViewMixin,
+    BigQueryWindowMixin,
+    # Suggestion hooks (no capability members, so they form no group).
+    BigQueryFunctionSuggestionMixin,
     # Suggested data types: the DDL half of the same answer, ahead of
     # BigQueryTypeSupportMixin and the core DataTypeMixin it composes --
     # a table placed after the class that withholds it never wins.
     BigQueryDataTypeSuggestionsMixin,
+    BigQueryCreateTableLayoutSuggestionMixin,
+    BigQueryColumnReorderSuggestionMixin,
+    BigQueryTableConstraintChangeSuggestionMixin,
+    BigQueryTableIndexChangeSuggestionMixin,
+    BigQueryPartitionSchemeChangeSuggestionMixin,
+    BigQueryPartitionBuildSuggestionMixin,
+    BigQueryPartitionAddSuggestionMixin,
+    BigQueryPartitionDropSuggestionMixin,
+    BigQueryPartitionRetentionSuggestionMixin,
+    BigQueryPartitionTableDropSuggestionMixin,
+    BigQueryPartitionRemovePartitioningSuggestionMixin,
+    BigQueryPartitionSplitSuggestionMixin,
+    BigQueryPartitionMergeSuggestionMixin,
+    BigQueryCreateTableSuggestionMixin,
+    BigQueryDropTableSuggestionMixin,
+    BigQueryAlterTableSuggestionMixin,
+    BigQueryTableReshapeSuggestionMixin,
     BigQueryDQLMixin,
     BigQuerySchemaMixin,
     BigQueryNamespaceMixin,
+    BigQueryPartitionMixin,
     BigQueryDDLColumnMixin,
-    # Constraint capability switches, all declared locally and all read off the
+    # Constraint support switches, all declared locally and all read off the
     # official ``column_schema`` / ``constraint_definition`` / ``ALTER TABLE``
     # grammar (grammar-only: no BigQuery instance is reachable and the CI
     # emulator implements neither ALTER constraint statement).  Before this
@@ -84,11 +98,12 @@ from .mixins import (
     # referential actions -- all of which BigQuery's grammar rejects.  Ahead of
     # core's ConstraintMixin and DDLColumnMixin so those defaults cannot answer.
     BigQueryConstraintMixin,
-    BigQueryCapabilityMixin,
     BigQueryColumnTypeMixin,
     BigQueryIdentityColumnMixin,
     BigQueryIdentifierMixin,
+    BigQueryIndexMixin,  # Before SQLDialectBase: overrides core's plain-index answers
     BigQueryMaterializedViewMixin,
+    BigQueryTableOptionsMixin,
     # Introspection: the capability probes and the format_* entries that
     # render the BigQuery introspection statements. It subclasses core's
     # IntrospectionMixin, so C3 requires it ahead of it in the base list.
@@ -105,6 +120,11 @@ from .mixins import (
     BigQueryTrimMixin,
     BigQueryLiteralValueMixin,
 )
+from .suggestion import (
+    BigQueryBatchLimitsSuggestionMixin,
+    BigQueryDMLReturningSuggestionMixin,
+    BigQueryGeneratedKeySuggestionMixin,
+)
 
 
 class BigQueryDialect(
@@ -117,7 +137,74 @@ class BigQueryDialect(
     # defines has to precede the base, and a mixin that subclasses a core
     # mixin has to precede it too (C3: a subclass precedes its base).
     # New BigQuery-specific mixins (BEFORE SQLDialectBase and generic mixins they override)
-    BigQueryCapabilityMixin,
+    # CREATE TABLE layout answer: assembled from the capability probes below
+    # (supports_inline_index / supports_table_comment), both of which are
+    # available on the fully constructed dialect regardless of ordering.
+    BigQueryCreateTableLayoutSuggestionMixin,
+    # Generated key: the client-supplied default (any) and the documented
+    # identity clause for an explicit IDENTITY request. A plain class, so it
+    # intercepts no __init__; AUTO_INCREMENT / SERIAL / SEQUENCE are refused
+    # with the mechanisms this dialect does offer, never substituted.
+    BigQueryGeneratedKeySuggestionMixin,
+    # Partition lifecycle: BigQuery has no partition-level DDL, so only build
+    # and table_drop carry a real mechanism; the rest answer explicit False.
+    BigQueryPartitionBuildSuggestionMixin,
+    BigQueryPartitionAddSuggestionMixin,
+    BigQueryPartitionDropSuggestionMixin,
+    BigQueryPartitionRetentionSuggestionMixin,
+    BigQueryPartitionTableDropSuggestionMixin,
+    BigQueryPartitionRemovePartitioningSuggestionMixin,
+    BigQueryPartitionSplitSuggestionMixin,
+    BigQueryPartitionMergeSuggestionMixin,
+    BigQueryCreateTableSuggestionMixin,
+    BigQueryDropTableSuggestionMixin,
+    BigQueryAlterTableSuggestionMixin,
+    # Table reshape: shadow create, batched INSERT ... SELECT copy and the
+    # ALTER TABLE ... RENAME TO chain (one atomic rename for a new name, a
+    # reported sequential window for a replace). A plain class, so it has no
+    # __init__ to intercept and only reads the probes above.
+    BigQueryTableReshapeSuggestionMixin,
+    # Migration change points (the four minimal suggestion protocols). Plain
+    # classes, so they intercept no __init__; the two actionable ones reuse
+    # existing core statements and this backend's partition nodes, and the two
+    # unsupported ones answer explicit False with the reason recorded in
+    # suggestion/change_suggestions.py.
+    BigQueryColumnReorderSuggestionMixin,
+    BigQueryTableConstraintChangeSuggestionMixin,
+    BigQueryTableIndexChangeSuggestionMixin,
+    BigQueryPartitionSchemeChangeSuggestionMixin,
+    # The capability answers, one module per domain. The module leaf is the
+    # group name the capability resolver reads; the single
+    # BigQueryCapabilityMixin that used to stand here carried a member from
+    # each domain and so resolved to a catch-all group named capabilities.
+    # All of these sit ahead of SQLDialectBase and of the core mixins whose
+    # answers they replace; a member defined after the class it overrides never
+    # wins the lookup. The table and view entries are the CREATE/DROP/ALTER
+    # answers plus their renderers, the JSON entry is document access (the
+    # native JSON *type* is in data_type.py), and explain.py is the whole
+    # refusal family.
+    BigQueryAdvancedGroupingMixin,
+    BigQueryAutoIncrementMixin,
+    BigQueryCTEMixin,
+    BigQueryDateTimeMixin,
+    BigQueryExplainMixin,
+    BigQueryGeneratedColumnMixin,
+    BigQueryJSONOperationsMixin,
+    BigQueryMergeMixin,
+    BigQueryPredicateMixin,
+    BigQueryQualifyClauseMixin,
+    BigQuerySetOperationMixin,
+    BigQueryTableMixin,
+    BigQueryTruncateMixin,
+    BigQueryUpsertMixin,
+    BigQueryViewMixin,
+    BigQueryWindowMixin,
+    # Suggestion hooks; a plain class, so it intercepts no __init__.
+    BigQueryFunctionSuggestionMixin,
+    # Batch dimensions: GoogleSQL's documented 10,000-parameter ceiling is a
+    # hard count, so a multi-row INSERT is capped by the parameters one row
+    # contributes. Before SQLDialectBase; overrides no core-declared member.
+    BigQueryBatchLimitsSuggestionMixin,
     # Suggested data types: the DDL half of the type answer, ahead of
     # BigQueryTypeSupportMixin (whose core DataTypeMixin otherwise withholds
     # the table) so BigQuery's answers win the lookup.
@@ -128,7 +215,7 @@ class BigQueryDialect(
     BigQueryDQLMixin,
     BigQuerySchemaMixin,
     BigQueryDDLColumnMixin,
-    # Constraint capability switches. Ahead of core's ConstraintMixin and
+    # Constraint support switches. Ahead of core's ConstraintMixin and
     # DDLColumnMixin below: every constraint answer BigQuery gives is declared
     # in this package with the official grammar it rests on, so a moved core
     # default cannot silently become BigQuery's contract.  Several values
@@ -141,7 +228,22 @@ class BigQueryDialect(
     # documented Preview feature.
     BigQueryIdentityColumnMixin,
     BigQueryIdentifierMixin,
+    # Plain index DDL: BigQuery has none.  Every index probe answers False and
+    # both statement formatters refuse by name; the SEARCH INDEX / AI INDEX
+    # families are a different grammar and are not modelled.  Before
+    # SQLDialectBase so core's IndexMixin answers cannot win.
+    BigQueryIndexMixin,
     BigQueryMaterializedViewMixin,  # Before ViewMixin to override materialized view DDL
+    # Table options: ALTER TABLE SET OPTIONS / UNSET OPTIONS. The mixin owns
+    # the option catalogue and every value/capability refusal; it declares no
+    # formatter name core also declares, so it only has to precede the base.
+    BigQueryTableOptionsMixin,
+    # Proprietary table-level PARTITION BY / CLUSTER BY.  It also inherits
+    # core's PartitionMixin, so the PartitionSupport probes and the generic
+    # partition-clause refusals travel with it.  Ahead of core's TableMixin so
+    # the CREATE TABLE extension reaches core's renderer through super() and
+    # can append the rendered clause.
+    BigQueryPartitionMixin,
     # Transaction formatting: core's TransactionControlMixin drops the
     # lock-wait pair silently, so the refusals live here, ahead of it.
     BigQueryTransactionMixin,
@@ -160,12 +262,21 @@ class BigQueryDialect(
     # The backend's one naming-side mixin: both levels rendered, and
     # validate_catalog_name narrowed, because a BigQuery path is
     # project.dataset.object and a project with no dataset is not a name.
-    # Before core's NamespaceMixin and before the object protocols, which derive
-    # from NamespaceSupport -- C3 linearisation gives the first name priority,
-    # and moving this after NamespaceMixin would render every BigQuery name
-    # unqualified and still produce well-formed SQL.
+    # Before core's NamespaceMixin: C3 linearisation gives the first name
+    # priority, and moving this after NamespaceMixin would render every
+    # BigQuery name unqualified and still produce well-formed SQL.
     BigQueryNamespaceMixin,
     SQLDialectBase,
+    # Insert-return policy: BigQuery offers no RETURNING clause and no native
+    # auto-increment; it can fill a single integer key itself and report that
+    # immediately as a scalar, otherwise the answer is a follow-up read by a
+    # known unique key inside the same multi-statement transaction, or an
+    # explicit "none". This is the one suggestion hook that
+    # subclasses a core protocol, and a protocol carries an __init__; placing
+    # it after SQLDialectBase keeps the base constructor (and strict_validation)
+    # authoritative. It overrides no member core declares, so no lookup
+    # ordering is at stake beyond that.
+    BigQueryDMLReturningSuggestionMixin,
     # Generic mixins
     CTEMixin, WindowFunctionMixin, JSONMixin,
     ArrayMixin, ExplainMixin, MergeMixin,
@@ -178,17 +289,23 @@ class BigQueryDialect(
     IntrospectionMixin, TruncateMixin,
     PredicateMixin, ExpressionMixin, DQLMixin, DMLMixin,
     SetOperationMixin, DateTimeMixin,
-    DDLColumnMixin, DDLTypeMixin, TransactionControlMixin,
-    CollationMixin,
+    # ColumnAttributeMixin owns core's singular format_column_attribute after
+    # the DDL-column refactor. BigQuery's BigQueryDDLColumnMixin overrides it
+    # and calls super() for the non-collation case, so the base implementation
+    # must sit after it in the MRO. AR-layer attributes are translated by the
+    # deriver (base.derivation) before reaching the dialect; the deprecated
+    # translate_ar_attribute is no longer part of this path.
+    DDLColumnMixin, ColumnAttributeMixin, DataTypeMixin,
+    TransactionControlMixin, CollationMixin,
     # LPAD/RPAD/REPEAT are the three of the four string nodes BigQuery spells
     # natively, so the shared defaults are the answer for them unchanged;
     # TRIM is the one with a local override above.
     LpadMixin, RepeatMixin, RpadMixin,
     # The two auto-increment mechanisms. BigQueryIdentityColumnMixin (above)
     # owns the identity spelling and its probes; core's IdentityColumnMixin
-    # keeps the protocol in the MRO, and AutoIncrementMixin supplies the
+    # keeps the protocol in the MRO, and AutoIncrementColumnMixin supplies the
     # parameterless AUTO_INCREMENT formatter, whose probe answers False here.
-    IdentityColumnMixin, AutoIncrementMixin,
+    IdentityColumnMixin, AutoIncrementColumnMixin,
     # The FROM side of a named object. BigQuery has no time-travel clause, so
     # the branch of format_named_relation that would need a temporal formatter
     # is never taken and TemporalTableMixin stays off the dialect.
@@ -201,28 +318,14 @@ class BigQueryDialect(
     BigQueryColumnTypeMixin,
     # One format_<kind>_object per catalogue kind, all of them core's spelling,
     # and NamespaceMixin for the levels behind them. BigQuery overrides none.
-    TableNameMixin, ViewNameMixin, MaterializedViewNameMixin,
-    ForeignTableNameMixin, IndexNameMixin, SequenceNameMixin,
-    TriggerNameMixin, FunctionNameMixin, ProcedureNameMixin,
-    TypeNameMixin, DomainNameMixin, SynonymNameMixin,
+    TableObjectMixin, ViewObjectMixin, MaterializedViewObjectMixin,
+    ForeignTableObjectMixin, IndexObjectMixin, SequenceObjectMixin,
+    TriggerObjectMixin, RoutineObjectMixin,
+    TypeObjectMixin, SynonymObjectMixin,
     SchemaNameMixin, DatabaseNameMixin, PropertyGraphNameMixin,
     NamespaceMixin,
     BigQueryStructMixin, BigQueryArrayMixin,
     BigQueryJSONMixin, BigQueryGeographyMixin,
-    CTESupport, FilterClauseSupport, WindowFunctionSupport, MergeSupport,
-    AdvancedGroupingSupport, ArraySupport, ExplainSupport,
-    QualifyClauseSupport, UpsertSupport, LateralJoinSupport,
-    JoinSupport, ViewObjectSupport, IndexObjectSupport,
-    ConstraintSupport, IntrospectionSupport, TransactionControlSupport,
-    SQLFunctionSupport, JSONSupport, TruncateSupport,
-    BigQueryStructSupport, BigQueryArraySupport,
-    BigQueryJSONSupport, BigQueryGeographySupport,
-    BigQuerySchemaSupport,
-    BigQueryColumnQualificationSupport,
-    BigQueryMaterializedViewSupport,
-    CreateTypeSupport, AlterTypeSupport, DropTypeSupport,
-    CreateDomainSupport, AlterDomainSupport, DropDomainSupport,
-    NamespaceSupport,
 ):
     def __init__(
         self,
@@ -269,15 +372,10 @@ class BigQueryDialect(
         }
 
     # -- CREATE TABLE diff (the ALTER TABLE probes core consults) -------------
+    #
+    # The four probes are not declared here. A member declared on this class
+    # resolves to ``bigquery:dialect`` -- the composition skeleton, which names
+    # no capability domain -- so they live in ``mixins/ddl_table.py`` with the
+    # rest of the table-DDL answers. The composed dialect reads them exactly as
+    # before; only the provider (and therefore the group) moved.
 
-    def supports_alter_column_type(self) -> bool:
-        """BigQuery cannot change a column type in place."""
-        return False
-
-    def supports_alter_column_properties(self) -> bool:
-        """No ALTER COLUMN SET DEFAULT in BigQuery."""
-        return False
-
-    def supports_alter_table_index_actions(self) -> bool:
-        """BigQuery has no ALTER TABLE ADD/DROP INDEX."""
-        return False

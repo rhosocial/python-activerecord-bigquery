@@ -45,7 +45,7 @@ import inspect
 
 import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression.core import Column
+from rhosocial.activerecord.backend.expression.column_types.column import Column
 from rhosocial.activerecord.backend.expression.objects import Table
 from rhosocial.activerecord.backend.expression.predicates import ComparisonPredicate
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
@@ -165,6 +165,11 @@ GRAMMAR_SWITCHES = (
     # only nameable constraint, so that is the only kind it reaches.
     ("supports_drop_constraint", True),
     ("supports_drop_constraint_if_exists", True),
+    # The statement's only address is a name (``DROP CONSTRAINT [IF EXISTS]
+    # constraint_name``); there is no ``DROP <kind>`` production. Core's
+    # name-only formatter consults this probe before refusing a
+    # declaration-only action, so the False is load-bearing, not decorative.
+    ("supports_drop_constraint_by_kind", False),
     ("supports_table_drop_foreign_key_constraint", True),
     # Everything else in the lifecycle vocabulary has no production.
     ("supports_constraint_novalidate", False),
@@ -598,19 +603,19 @@ class TestRefusalsTheFalseValuesProduce:
     def test_column_check_is_refused_by_name(self):
         d = _dialect()
         branch = ColumnCheckConstraint(d, _predicate(d))
-        with pytest.raises(UnsupportedFeatureError, match="CHECK column constraint"):
+        with pytest.raises(UnsupportedFeatureError, match="CHECK column expr"):
             d.format_column_check_constraint(branch)
 
     def test_column_check_is_refused_on_the_full_column_path(self):
         """The same refusal through the dispatcher a ``ColumnDefinition`` takes."""
         d = _dialect()
         constraint = ColumnConstraint(d, branch=ColumnCheckConstraint(d, _predicate(d)))
-        with pytest.raises(UnsupportedFeatureError, match="CHECK column constraint"):
+        with pytest.raises(UnsupportedFeatureError, match="CHECK column expr"):
             d.format_column_constraint(constraint)
 
     def test_column_unique_is_refused_by_name(self):
         d = _dialect()
-        with pytest.raises(UnsupportedFeatureError, match="UNIQUE column constraint"):
+        with pytest.raises(UnsupportedFeatureError, match="UNIQUE column expr"):
             d.format_column_constraint(
                 ColumnConstraint(d, branch=ColumnUniqueConstraint(d))
             )
@@ -748,11 +753,11 @@ class TestClauseOrderIsRecordedOnTheRenderPath:
     """
 
     def test_the_render_path_carries_the_ordering_comment(self):
-        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl as ddl_module
+        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl_column as ddl_module
 
         source = inspect.getsource(ddl_module)
         assert "CLAUSE ORDER ON THE COLUMN RENDER PATH" in source, (
-            "mixins/ddl.py is this backend's column render path; the fixed "
+            "mixins/ddl_column.py is this backend's column render path; the fixed "
             "column_schema ordering must be a comment there, where someone "
             "changing the render order will read it."
         )
@@ -764,7 +769,7 @@ class TestClauseOrderIsRecordedOnTheRenderPath:
             assert fragment in source, f"the ordering comment must quote {fragment!r}"
 
     def test_the_ordering_comment_says_the_opposite_of_the_other_backends(self):
-        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl as ddl_module
+        from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl_column as ddl_module
 
         source = inspect.getsource(ddl_module)
         assert "comes AFTER the ``DEFAULT``" in source

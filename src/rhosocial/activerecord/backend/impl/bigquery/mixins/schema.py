@@ -2,12 +2,12 @@
 """BigQuery schema (dataset) DDL mixin."""
 from __future__ import annotations
 
-from typing import Tuple, TYPE_CHECKING
+from typing import Any, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:
-    from rhosocial.activerecord.backend.expression.statements.ddl_schema import (
+    from rhosocial.activerecord.backend.expression.statements import (
         CreateSchemaStatement,
         DropSchemaStatement,
     )
@@ -22,7 +22,16 @@ class BigQuerySchemaMixin:
     basic CREATE SCHEMA / DROP SCHEMA statements.
     """
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
     def supports_schema(self) -> bool:
+        return True
+
+    def validate_schema_gate(self, expr: Any) -> bool:
+        """One check: named namespaces are expressible. Returns True or raises."""
+        if not self.supports_schema():
+            raise UnsupportedFeatureError(self.name, "schema (dataset) DDL")
         return True
 
     def supports_create_schema(self) -> bool:
@@ -61,6 +70,10 @@ class BigQuerySchemaMixin:
         """
         return True
 
+    def supports_schema_authorization(self) -> bool:
+        """BigQuery has no ``CREATE SCHEMA AUTHORIZATION`` clause."""
+        return False
+
     def supports_schema_restrict(self) -> bool:
         """BigQuery supports ``DROP SCHEMA ... RESTRICT``.
 
@@ -82,6 +95,7 @@ class BigQuerySchemaMixin:
                 different kind of object would render as valid SQL.
             UnsupportedFeatureError: for clauses BigQuery does not have.
         """
+        self.validate_schema_gate(expr)
         if not isinstance(expr.schema, Schema):
             raise TypeError(
                 f"CreateSchemaStatement.schema must be a Schema, "
@@ -92,7 +106,7 @@ class BigQuerySchemaMixin:
                 self.name, "CREATE SCHEMA IF NOT EXISTS",
                 f"{self.name} does not support CREATE SCHEMA IF NOT EXISTS."
             )
-        if expr.authorization:
+        if expr.authorization and not self.supports_schema_authorization():
             raise UnsupportedFeatureError(
                 self.name, "CREATE SCHEMA AUTHORIZATION",
                 f"{self.name} does not support CREATE SCHEMA AUTHORIZATION."
@@ -107,6 +121,7 @@ class BigQuerySchemaMixin:
             TypeError: ``expr.schema`` is not a Schema.
             UnsupportedFeatureError: for clauses BigQuery does not have.
         """
+        self.validate_schema_gate(expr)
         if not isinstance(expr.schema, Schema):
             raise TypeError(
                 f"DropSchemaStatement.schema must be a Schema, "

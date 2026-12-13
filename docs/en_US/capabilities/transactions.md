@@ -26,6 +26,52 @@ returns no rows. To get the affected rows back, either issue a separate `SELECT`
 same predicate or express the operation as a `MERGE`. This is a service limitation, not a
 setting that can be enabled.
 
+The dialect's `suggest_dml_returning` answers per operation:
+
+| Operation | Answer |
+|---|---|
+| `INSERT` | single-column integer database-generated key → `IMMEDIATE` (a scalar identity); caller key → `FOLLOW_UP` after the write by primary key; natural key → `FOLLOW_UP` after the write by natural key; otherwise `NONE` |
+| `UPDATE` | caller key → `FOLLOW_UP` after the write by primary key; otherwise `FOLLOW_UP` after the write by the write predicate |
+| `DELETE` | caller key → `FOLLOW_UP` before the write by primary key; otherwise `FOLLOW_UP` before the write by the write predicate |
+
+`INSERT` and `UPDATE` read **after** the write: the row exists, and the read refreshes the
+instance from the stored values. `DELETE` reads **before** the write, because once the
+statement commits the row cannot be found afterwards; a `DELETE` is never offered an
+after-write read.
+
+When the primary key is a single, integer, database-generated column, the backend fills
+it itself (`MAX(pk) + 1`) and reports the first value through `QueryResult.last_insert_id`.
+The dialect's `suggest_dml_returning` describes that as an immediate scalar identity:
+`mechanism=IMMEDIATE`, `result=SCALAR`, `columns=KEY_ONLY`:
+
+- single-row `save()` → `scope=SINGLE`;
+- `bulk_create` → `scope=BATCH_SCALAR` — one reported value stands for the whole batch,
+  and `batch_keys=FROM_FIRST` says the keys are consecutive, so `first + j` is a
+  best-effort assumption.
+
+### The follow-up recipe
+
+`FOLLOW_UP` is never a bare promise. `DMLReturningSuggestion.follow_up` carries a
+`FollowUpReadPlan` that makes the read executable:
+
+| Field | BigQuery's value |
+|---|---|
+| `timing` | `AFTER_WRITE` for `INSERT`/`UPDATE`; `BEFORE_WRITE` for `DELETE` |
+| `key_source` | `PRIMARY_KEY` when the caller supplied the key, `NATURAL_KEY` for an `INSERT` with a declared natural key, otherwise `WRITE_PREDICATE` |
+| `lock` | `NONE` — the transaction's snapshot already holds the row still |
+
+The plan carries only the recipe; the answer's own `columns=ANY` and `scope=SINGLE` say the
+read needs the whole row and repeats once per row for a batch. A follow-up read always runs
+in the same transaction as the write — that is what `FOLLOW_UP` means — and BigQuery's
+snapshot isolation makes the after-write read see the written row and the delete pre-read
+see the row about to disappear.
+
+A `NONE` answer is the writable table with no key to read back by; it carries no recipe,
+and a recipe on any non-`FOLLOW_UP` answer is rejected when the suggestion is constructed.
+See the core
+[DML write-back](https://github.com/rhosocial/python-activerecord/blob/main/docs/en_US/backend/dml_returning.md)
+chapter for the full decision flow.
+
 ## Affected-row counts
 
 On a normal endpoint the DML result carries the job's affected-row count. In emulator mode
@@ -42,7 +88,7 @@ The dataset qualifies the target table in the DML statement:
 
 ```python
 UpdateStatement(
-    d, TableExpression(d, "users", schema_name="app"), {"name": Literal(d, "x")}
+    d, TableExpression(d, "users", schema_name="app"), {"name": Parameter(d, "x")}
 ).to_sql()
 # ('UPDATE `app`.`users` SET `name` = ?', ('x',))
 ```

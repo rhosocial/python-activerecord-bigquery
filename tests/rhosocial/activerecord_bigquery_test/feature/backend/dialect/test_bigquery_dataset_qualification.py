@@ -75,8 +75,8 @@ class TestSharedQueryFixtureDdl:
 
     USERS_DDL = (
         "CREATE TABLE `test_query_basic`.`users` ("
-        "`id` INT64 PRIMARY KEY, `username` STRING(255), "
-        "`email` STRING(255), `age` INT64, `balance` FLOAT64, "
+        "`id` INT64 PRIMARY KEY, `username` STRING(191), "
+        "`email` STRING(191), `age` INT64, `balance` FLOAT64, "
         "`is_active` BOOL, `created_at` TIMESTAMP, "
         "`updated_at` TIMESTAMP)"
     )
@@ -84,7 +84,7 @@ class TestSharedQueryFixtureDdl:
     ORDER_ITEMS_DDL = (
         "CREATE TABLE `test_query_basic`.`order_items` ("
         "`id` INT64 PRIMARY KEY, `order_id` INT64, `product_id` INT64, "
-        "`product_name` STRING(255) DEFAULT '-' NOT NULL, `quantity` INT64, "
+        "`product_name` STRING(191) DEFAULT '-' NOT NULL, `quantity` INT64, "
         "`unit_price` NUMERIC(12, 4), `subtotal` NUMERIC(12, 4), "
         "`created_at` TIMESTAMP, `updated_at` TIMESTAMP)"
     )

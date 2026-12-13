@@ -36,7 +36,9 @@ from .data_type import (
     BigQueryStructSupport,
 )
 from .materialized_view import BigQueryMaterializedViewSupport
+from .partition import BigQueryPartitionSupport
 from .schema import BigQuerySchemaSupport
+from .table_options import BigQueryTableOptionsSupport
 
 __all__ = [
     "BigQueryArraySupport",
@@ -44,6 +46,8 @@ __all__ = [
     "BigQueryGeographySupport",
     "BigQueryJSONSupport",
     "BigQueryMaterializedViewSupport",
+    "BigQueryPartitionSupport",
     "BigQuerySchemaSupport",
+    "BigQueryTableOptionsSupport",
     "BigQueryStructSupport",
 ]

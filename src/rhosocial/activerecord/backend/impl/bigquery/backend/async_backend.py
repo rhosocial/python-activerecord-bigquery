@@ -1,8 +1,10 @@
+# src/rhosocial/activerecord/backend/impl/bigquery/backend/async_backend.py
 """BigQuery asynchronous backend implementation."""
+import asyncio
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from rhosocial.activerecord.backend.base import AsyncStorageBackend
+from rhosocial.activerecord.backend.base import AsyncStorageBackend, ensure_reconnect_allowed
 from rhosocial.activerecord.backend.base.execution_logging import (
     log_execution_error, log_execution_start,
 )
@@ -18,6 +20,10 @@ from rhosocial.activerecord.backend.type_adapter import SQLTypeAdapter
 
 from ..config import BigQueryConnectionConfig
 from ..dialect import BigQueryDialect
+from ..suggestion import (
+    BigQueryDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
+)
 from ..async_transaction import AsyncBigQueryTransactionManager
 from .backend import (
     _classify_bigquery_error, _default_dataset_reference,
@@ -28,7 +34,11 @@ from .qualified_names import BigQueryQualifiedNameMixin
 
 
 class AsyncBigQueryBackend(
-    IntrospectorBackendMixin, BigQueryQualifiedNameMixin, AsyncStorageBackend
+    IntrospectorBackendMixin,
+    BigQueryQualifiedNameMixin,
+    BigQueryDataAdapterSuggestionMixin,
+    BigQuerySpecificDataAdapterSuggestionMixin,
+    AsyncStorageBackend,
 ):
     """BigQuery native async backend.
 
@@ -53,15 +63,18 @@ class AsyncBigQueryBackend(
             kwargs['connection_config'] = BigQueryConnectionConfig(**config_params)
         super().__init__(**kwargs)
         self._version = version
+        # Declared up front: connection state is read without reflection.
+        self._client = None
+        self._connected = False
+        # Serialises connect/disconnect/reconnect/ping across tasks. Created
+        # lazily: on Python 3.9 an asyncio.Lock() binds to the thread's current
+        # event loop, and a backend may be constructed before one exists.
+        self._connection_lock: Optional[asyncio.Lock] = None
         # Monotonic per-column client-side PK counters (see insert()).
         self._pk_counters = {}
         # Keep the async backend's adapter registry in step with the sync one.
         from .backend import BigQueryBackend
         BigQueryBackend._register_bigquery_adapters(self)
-
-    def get_default_adapter_suggestions(self) -> Dict:
-        from .backend import BigQueryBackend
-        return BigQueryBackend.get_default_adapter_suggestions(self)
 
     def get_type_adapters(self) -> List["SQLTypeAdapter"]:
         """Return the adapter instances this backend provides.
@@ -73,14 +86,28 @@ class AsyncBigQueryBackend(
         from .backend import BigQueryBackend
         return BigQueryBackend.get_type_adapters(self)
 
+    def _lock(self) -> asyncio.Lock:
+        """The connection lock, created inside the running loop."""
+        if self._connection_lock is None:
+            self._connection_lock = asyncio.Lock()
+        return self._connection_lock
+
     async def connect(self) -> None:
+        async with self._lock():
+            await self._connect_locked()
+
+    async def _connect_locked(self) -> None:
+        """Create the client; the caller holds ``_connection_lock``."""
+        if self._client is not None:
+            self._connected = True
+            return
         try:
             from google.cloud import bigquery
             from google.auth.credentials import AnonymousCredentials
             from google.api_core.client_options import ClientOptions
             config = self.config
-            endpoint = getattr(config, 'api_endpoint', None) or None
-            use_anonymous = getattr(config, 'use_anonymous_credentials', False)
+            endpoint = config.api_endpoint or None
+            use_anonymous = config.use_anonymous_credentials
             client_options = ClientOptions(api_endpoint=endpoint) if endpoint else None
             default_dataset = _default_dataset_reference(config)
             # See BigQueryBackend.connect: the dataset is bound through the
@@ -92,25 +119,25 @@ class AsyncBigQueryBackend(
             )
             if use_anonymous:
                 self._client = bigquery.Client(
-                    project=getattr(config, 'project', None) or 'test',
+                    project=config.project or 'test',
                     credentials=AnonymousCredentials(),
                     client_options=client_options,
                     default_query_job_config=default_job_config,
                 )
-            elif getattr(config, 'credentials_path', None):
+            elif config.credentials_path:
                 self._client = bigquery.Client.from_service_account_json(
                     config.credentials_path,
                     client_options=client_options,
                     default_query_job_config=default_job_config,
                 )
-            elif getattr(config, 'credentials_json', None):
+            elif config.credentials_json:
                 self._client = bigquery.Client.from_service_account_info(
                     config.credentials_json,
                     client_options=client_options,
                     default_query_job_config=default_job_config,
                 )
             else:
-                project = getattr(config, 'project', None)
+                project = config.project
                 self._client = bigquery.Client(
                     project=project,
                     client_options=client_options,
@@ -124,30 +151,110 @@ class AsyncBigQueryBackend(
             raise _translate_connect_error(e) from e
 
     async def disconnect(self) -> None:
-        if hasattr(self, '_client') and self._client:
+        async with self._lock():
+            await self._disconnect_locked()
+
+    async def _disconnect_locked(self) -> None:
+        """Drop the client; the caller holds ``_connection_lock``.
+
+        An active transaction is rolled back first. The client and the
+        transaction manager are cleared in ``finally`` even when that rollback
+        fails: keeping a dead client installed would let the next statement
+        run outside the caller's transaction.
+        """
+        client = self._client
+        manager = self._transaction_manager
+        if client is None:
             self._client = None
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
+            self._connected = False
+            self.log(logging.DEBUG, "Disconnect called on already closed connection")
+            return
+
+        self.log(logging.INFO, "Disconnecting from BigQuery")
+        try:
+            if manager is not None and manager.is_active:
+                self.log(logging.WARNING, "Active transaction detected during disconnect, rolling back")
+                try:
+                    await manager.rollback()
+                except Exception as exc:  # noqa: BLE001 - the cleanup must still run
+                    self.log(
+                        logging.WARNING,
+                        f"Rollback during disconnect failed; the transaction outcome is "
+                        f"unknown and the manager is discarded: {exc}",
+                    )
+            # BigQuery client doesn't require explicit close
+        finally:
+            self._client = None
+            self._connection = None
+            self._cursor = None
+            self._transaction_manager = None
             self._connected = False
 
     async def ping(self, reconnect: bool = True) -> bool:
-        if not hasattr(self, '_client') or self._client is None:
-            if reconnect:
+        """Check that the client can still reach the service.
+
+        Raises:
+            ConnectionLostError: If a reconnect is needed while a transaction
+                is active. The transaction owns the session; replacing the
+                client would split the caller's work across two sessions.
+        """
+        if self._client is None:
+            if not reconnect:
+                return False
+            ensure_reconnect_allowed(self, "ping")
+            try:
                 await self.connect()
                 return True
-            return False
+            except ConnectionError as e:
+                self.log(logging.WARNING, f"Reconnection failed during ping: {e}")
+                return False
         try:
-            dataset_ref = self._client.dataset(getattr(self.config, 'dataset', None) or 'default')
+            dataset_ref = self._client.dataset(self.config.dataset or 'default')
             list(self._client.list_dataset_refs(dataset_ref))
             return True
-        except Exception:
-            if reconnect:
-                await self.disconnect()
-                await self.connect()
-                return True if self._client else False
+        except Exception as e:
+            self.log(logging.WARNING, f"BigQuery connection ping failed: {e}")
+            if not reconnect:
+                return False
+            # Raises ConnectionLostError instead of returning False when a
+            # transaction owns the connection.
+            if await self._reconnect():
+                return True
+            self.log(logging.WARNING, "Failed to reconnect")
             return False
 
+    async def _reconnect(self) -> bool:
+        """Attempt to reconnect to BigQuery.
+
+        Raises:
+            ConnectionLostError: If a transaction owns the connection.
+        """
+        stale = self._client
+        async with self._lock():
+            # Another task may have replaced the client while this one waited
+            # for the lock; reconnecting again would kill a healthy one.
+            if self._client is not None and self._client is not stale:
+                return True
+            ensure_reconnect_allowed(self, "reconnect")
+            try:
+                self.log(logging.INFO, "Attempting to reconnect...")
+                await self._disconnect_locked()
+                await self._connect_locked()
+                self.log(logging.INFO, "Reconnection successful")
+                return True
+            except Exception as exc:
+                self.log(logging.WARNING, f"Reconnection failed: {exc}")
+                return False
+
     @property
-    def transaction_manager(self):
-        return AsyncBigQueryTransactionManager(self)
+    def transaction_manager(self) -> AsyncBigQueryTransactionManager:
+        """The backend's one transaction manager (see the sync counterpart)."""
+        if self._transaction_manager is None:
+            self._transaction_manager = AsyncBigQueryTransactionManager(self)
+        return self._transaction_manager
 
     @property
     def dialect(self) -> BigQueryDialect:
@@ -155,7 +262,7 @@ class AsyncBigQueryBackend(
         # a caller leaves unqualified.
         return BigQueryDialect(
             version=self._version,
-            default_dataset=getattr(self.config, "dataset", None),
+            default_dataset=self.config.dataset,
         )
 
     def _create_introspector(self) -> Any:
@@ -206,28 +313,28 @@ class AsyncBigQueryBackend(
         from .backend import BigQueryBackend
 
         if options is not None:
-            column_adapters = column_adapters or getattr(options, 'column_adapters', None)
-            column_mapping = getattr(options, 'column_mapping', None)
-            if getattr(options, 'process_result_set', None) is not None:
+            column_adapters = column_adapters or options.column_adapters
+            column_mapping = options.column_mapping
+            if options.process_result_set is not None:
                 is_select = options.process_result_set
             else:
-                is_select = getattr(options, 'stmt_type', None) == StatementType.DQL
+                is_select = options.stmt_type == StatementType.DQL
         else:
             column_mapping = None
             is_select = sql.strip().upper().startswith(("SELECT", "WITH"))
-        stmt_type = getattr(options, 'stmt_type', None) if options is not None else None
+        stmt_type = options.stmt_type if options is not None else None
         if stmt_type is None:
             stmt_type = StatementType.DQL if is_select else StatementType.OTHER
         log_execution_start(self, sql, params, options)
         try:
-            if getattr(self.config, 'api_endpoint', None):
+            if self.config.api_endpoint:
                 # Emulator REST fast path: see BigQueryBackend.execute.
                 result = BigQueryBackend._execute_via_rest(
                     self, sql, params, is_select, column_adapters, column_mapping
                 )
                 log_result_summary(self, stmt_type, sql, result, options)
                 return result
-            if not getattr(self, '_connected', False) or getattr(self, '_client', None) is None:
+            if not self._connected or self._client is None:
                 await self.connect()
             job_config = BigQueryBackend._build_job_config(params)
             job = self._client.query(sql, job_config=job_config)
@@ -289,7 +396,7 @@ class AsyncBigQueryBackend(
     async def insert(self, options) -> QueryResult:
         from dataclasses import replace
 
-        pk = getattr(options, 'primary_key', None)
+        pk = options.primary_key
         data = options.data
         if pk and isinstance(pk, str) and data.get(pk) is None:
             new_id = await self._next_pk_value(options.table, options.schema_name, pk)
@@ -305,7 +412,7 @@ class AsyncBigQueryBackend(
     async def bulk_insert(self, options) -> QueryResult:
         from dataclasses import replace
 
-        pk = getattr(options, 'primary_key', None)
+        pk = options.primary_key
         if pk and isinstance(pk, str) and options.rows:
             columns = list(options.columns or [])
             if pk not in columns:
@@ -343,9 +450,9 @@ class AsyncBigQueryBackend(
         # See BigQueryBackend.bulk_update: explicit ELSE branch per CASE.
         from rhosocial.activerecord.backend.base.operations import execution_log_context
         from rhosocial.activerecord.backend.expression import (
-            Column, Literal, UpdateStatement, ComparisonPredicate, InPredicate,
+            Column, Parameter, UpdateStatement, ComparisonPredicate, InPredicate,
         )
-        from rhosocial.activerecord.backend.expression.advanced_functions import CaseExpression
+        from rhosocial.activerecord.backend.expression.functions import CaseExpression
         from rhosocial.activerecord.backend.expression.objects import Table
 
         pk_col = Column(self.dialect, options.pk_column)
@@ -353,14 +460,14 @@ class AsyncBigQueryBackend(
         for field_name, values in options.field_values.items():
             cases = []
             for pk_val, field_val in zip(options.pk_values, values):  # noqa: B905 - Python 3.8 has no zip(strict=)
-                condition = ComparisonPredicate(self.dialect, "=", pk_col, Literal(self.dialect, pk_val))
-                result_expr = Literal(self.dialect, field_val)
+                condition = ComparisonPredicate(self.dialect, "=", pk_col, Parameter(self.dialect, pk_val))
+                result_expr = Parameter(self.dialect, field_val)
                 cases.append((condition, result_expr))
             assignments[field_name] = CaseExpression(
                 self.dialect, cases=cases, else_result=Column(self.dialect, field_name),
             )
-        pk_literals = Literal(self.dialect, options.pk_values)
-        where_predicate = InPredicate(self.dialect, pk_col, pk_literals)
+        pk_parameters = Parameter(self.dialect, options.pk_values)
+        where_predicate = InPredicate(self.dialect, pk_col, pk_parameters)
         update_expr = UpdateStatement(
             dialect=self.dialect,
             # One construction whether or not a dataset was given; see
@@ -382,13 +489,13 @@ class AsyncBigQueryBackend(
         if options.auto_commit:
             await self._handle_auto_commit_if_needed()
         if result.affected_rows == 0 and self._is_emulator_mode():
-            result.affected_rows = len(getattr(options, "pk_values", None) or [])
+            result.affected_rows = len(options.pk_values or [])
         return result
 
     # -- Emulator DML row-count fallback (see BigQueryBackend) -------------------
 
     def _is_emulator_mode(self) -> bool:
-        return bool(getattr(self.config, 'api_endpoint', None))
+        return bool(self.config.api_endpoint)
 
     async def _count_matching(self, table: str, schema_name, where):
         if where is None:
@@ -479,10 +586,10 @@ class AsyncBigQueryBackend(
 
     async def introspect_and_adapt(self) -> None:
         """See :meth:`BigQueryBackend.introspect_and_adapt`."""
-        if not getattr(self, '_client', None):
+        if not self._client:
             return
         try:
-            dataset_name = getattr(self.config, 'dataset', None)
+            dataset_name = self.config.dataset
             if dataset_name:
                 self._client.get_dataset(dataset_name)
             else:

@@ -3,9 +3,18 @@
 import pytest
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-from rhosocial.activerecord.backend.expression import CreateTableStatement
-from rhosocial.activerecord.backend.expression.objects import Table
-from rhosocial.activerecord.backend.expression.statements import ColumnDefinition
+from rhosocial.activerecord.backend.expression import (
+    Column,
+    CreateTableStatement,
+    CreateViewStatement,
+    QueryStatement,
+)
+from rhosocial.activerecord.backend.expression.objects import Table, View
+from rhosocial.activerecord.backend.expression.statements import (
+    ColumnDefinition,
+    CreateTableOptions,
+    DropViewStatement,
+)
 from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 
@@ -18,15 +27,61 @@ class TestBigQueryViewCapabilityGating:
         dialect = BigQueryDialect()
         assert dialect.supports_create_or_replace_view() is True
 
-    def test_create_view_if_not_exists_not_supported(self):
-        """BigQuery does not support CREATE VIEW IF NOT EXISTS."""
-        dialect = BigQueryDialect()
-        assert dialect.supports_if_not_exists_view() is False
+    def test_create_view_if_not_exists_supported(self):
+        """BigQuery supports CREATE VIEW IF NOT EXISTS.
 
-    def test_drop_view_if_exists_not_supported(self):
-        """BigQuery does not support DROP VIEW IF EXISTS."""
+        Grammar: ``CREATE [ OR REPLACE ] VIEW [ IF NOT EXISTS ] view_name``.
+        Evidence (fetched 2026-11-25):
+        https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#create_view_statement
+        """
         dialect = BigQueryDialect()
-        assert dialect.supports_if_exists_view() is False
+        assert dialect.supports_if_not_exists_view() is True
+
+    def test_drop_view_if_exists_supported(self):
+        """BigQuery supports DROP VIEW IF EXISTS.
+
+        Grammar: ``DROP VIEW [ IF EXISTS ] view_name``.
+        Evidence (fetched 2026-11-25):
+        https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#drop_view_statement
+        """
+        dialect = BigQueryDialect()
+        assert dialect.supports_if_exists_view() is True
+
+    def test_view_if_not_exists_renders(self):
+        dialect = BigQueryDialect()
+        query = QueryStatement(
+            dialect, select=[Column(dialect, "id")], from_=Table(dialect, "t")
+        )
+        sql, params = CreateViewStatement(
+            dialect, View(dialect, "v"), query, if_not_exists=True
+        ).to_sql()
+        assert " ".join(sql.split()) == (
+            "CREATE VIEW IF NOT EXISTS `v` AS SELECT `id` FROM `t`"
+        )
+        assert params == ()
+
+    def test_drop_view_if_exists_renders(self):
+        dialect = BigQueryDialect()
+        sql, params = DropViewStatement(
+            dialect, View(dialect, "v"), if_exists=True
+        ).to_sql()
+        assert sql == "DROP VIEW IF EXISTS `v`"
+        assert params == ()
+
+    def test_view_rejects_or_replace_with_if_not_exists(self):
+        """The DDL page says the two header qualifiers cannot appear together."""
+        dialect = BigQueryDialect()
+        query = QueryStatement(
+            dialect, select=[Column(dialect, "id")], from_=Table(dialect, "t")
+        )
+        with pytest.raises(ValueError, match="OR REPLACE together with IF NOT EXISTS"):
+            CreateViewStatement(
+                dialect,
+                View(dialect, "v"),
+                query,
+                replace=True,
+                if_not_exists=True,
+            ).to_sql()
 
     def test_materialized_view_supported(self):
         """BigQuery has native materialized views.
@@ -95,6 +150,19 @@ class TestBigQueryTableDeclarationGating:
         assert "plain_table_defaults" in sql.lower()
         assert "id" in sql.lower()
         assert params == ()
+
+    def test_table_rejects_or_replace_with_if_not_exists(self):
+        """``OR REPLACE TABLE IF NOT EXISTS`` is not BigQuery's grammar."""
+        dialect = BigQueryDialect()
+        expression = CreateTableStatement(
+            dialect,
+            Table(dialect, "t"),
+            [ColumnDefinition(dialect, "id", IntegerType(dialect))],
+            if_not_exists=True,
+            table_options=CreateTableOptions(dialect, or_replace=True),
+        )
+        with pytest.raises(ValueError, match="OR REPLACE together with IF NOT EXISTS"):
+            expression.to_sql()
 
     def test_table_inherits_is_propagated_and_rejected(self):
         dialect = BigQueryDialect()

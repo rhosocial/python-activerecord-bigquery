@@ -23,11 +23,15 @@ release because the dialect has no mechanism for it.
 from typing import Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
-    from ...expression.advanced_functions import TrimExpression
+    from ....expression.functions.advanced_functions import TrimExpression
 
 
 class BigQueryTrimMixin:
     """Mixin rendering the TRIM family as BigQuery's TRIM/LTRIM/RTRIM."""
+
+    #: A container: the TRIM spelling answers no capability question; the
+    #: direction has no probe because every BigQuery release has the function.
+    __capability_kind__ = "container"
 
     _TRIM_FUNCTIONS = {"BOTH": "TRIM", "LEADING": "LTRIM", "TRAILING": "RTRIM"}
 

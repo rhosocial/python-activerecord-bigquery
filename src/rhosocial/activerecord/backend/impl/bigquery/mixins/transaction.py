@@ -13,7 +13,7 @@ from typing import Tuple, TYPE_CHECKING
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 if TYPE_CHECKING:  # pragma: no cover
-    from rhosocial.activerecord.backend.expression.transaction import (
+    from rhosocial.activerecord.backend.expression.statements import (
         BeginTransactionStatement,
         SetTransactionStatement,
     )
@@ -25,6 +25,44 @@ class BigQueryTransactionMixin:
     Must be listed before core's ``TransactionControlMixin`` in
     ``BigQueryDialect`` so these formatters take precedence.
     """
+
+    #: No group-level master gate: the transaction statements exist, and only
+    #: the lock-wait pair has its own probe, which the formatters read.
+    __capability_gate__ = False
+
+    def supports_isolation_level_read_uncommitted(self) -> bool:
+        """False: no statement could request a read-uncommitted transaction."""
+        return False
+
+    def supports_isolation_level_read_committed(self) -> bool:
+        """False: no statement could request a read-committed transaction."""
+        return False
+
+    def supports_isolation_level_repeatable_read(self) -> bool:
+        """False: no statement could request a repeatable-read transaction."""
+        return False
+
+    def supports_isolation_level_serializable(self) -> bool:
+        """False: no statement could request a serializable transaction."""
+        return False
+
+    def supports_isolation_level_snapshot(self) -> bool:
+        """True: every multi-statement transaction already gets a snapshot.
+
+        Snapshot isolation is not requested, it is what the engine always
+        gives: ``BEGIN TRANSACTION`` has no isolation-level clause and there
+        is no ``SET TRANSACTION``. The switch states the fixed behaviour, and
+        the generic suggestion therefore projects ``(SNAPSHOT,)``. The other
+        four levels answer ``False`` because no statement could ask for a
+        weaker guarantee.
+
+        Reference (fetched 2026-12-05): the multi-statement transactions
+        document says transactions ensure data integrity "through snapshot
+        isolation", and introduces one with ``BEGIN TRANSACTION``; it contains
+        neither ``SET TRANSACTION`` nor any isolation-level clause.
+        https://cloud.google.com/bigquery/docs/transactions
+        """
+        return True
 
     def supports_transaction_wait(self) -> bool:
         """Whether the transaction lock-wait clause (``WAIT`` / ``NO WAIT``) exists.

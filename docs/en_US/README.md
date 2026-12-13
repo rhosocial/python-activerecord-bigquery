@@ -51,6 +51,7 @@ expression nodes are documented in the core library and are not repeated here.
 
 9. **[Command Line](cli/README.md)**
     * **[CLI usage](cli/README.md)**: `python -m rhosocial.activerecord.backend.impl.bigquery`
+    * **[Inspecting dialect support](cli.md)**: the capability surface, provenance states and `-vv`
 
 10. **[Testing](testing/README.md)**
     * **[Test configuration](testing/README.md)**: `goccy/bigquery-emulator`, anonymous credentials and emulator-specific differences

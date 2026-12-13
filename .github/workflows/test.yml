@@ -20,102 +20,193 @@ permissions:
 env:
   # rhosocial-activerecord and rhosocial-activerecord-testsuite dev releases are
   # not published to PyPI; install them from git.
-  # This branch pins the core and testsuite release branches that carry the
-  # directory-owned-database architecture.
-  CORE_PKG: "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@release/v1.0.0.dev30"
-  TESTSUITE_PKG: "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@release/v1.0.0.dev17"
+  CORE_PKG: "rhosocial-activerecord @ git+https://github.com/rhosocial/python-activerecord.git@feature/activerecord-migration"
+  TESTSUITE_PKG: "rhosocial-activerecord-testsuite @ git+https://github.com/rhosocial/python-activerecord-testsuite.git@feature/activerecord-migration"
 
 jobs:
-  test:
-    name: Python ${{ matrix.python-version }}
+  formal-rules:
+    name: Formal rules contracts
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      # The emulator is CPU/disk heavy; too many concurrent matrix jobs make
-      # per-file shard tests trip their timeouts on shared runner resources.
-      max-parallel: 2
-      matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
-
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.14'
 
       - name: Install dependencies
         run: |
           pip install "$CORE_PKG" "$TESTSUITE_PKG"
           pip install -r requirements.txt
           pip install -r requirements-test.txt
-
-      - name: Install package
-        run: |
           pip install -e . --no-deps
 
-      - name: Run backend tests
-        run: |
-          bash tests/run_sharded_tests.sh
+      - name: Formal rules contracts
+        # Pure source and signature assertions: no emulator and no dataset.
         env:
-          PYTHONPATH: tests
-          BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
-          BIGQUERY_ACTIVE_SCENARIOS: bigquery_emulator
-          # Fewer shards + fewer concurrent jobs keep emulator DDL fast: the
-          # error_handling schema fixture rebuilds tables for every test.
-          SHARDS: 2
-          FILE_TIMEOUT: 1200
-          TEST_TIMEOUT: 300
-        timeout-minutes: 45
-
-  # Coverage is collected on a single Python version to keep the emulator
-  # cost bounded; the matrix above is the real compatibility gate.
-  test-with-coverage:
-    name: Python 3.12 with coverage
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v6
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-
-      - name: Install dependencies
+          PYTHONPATH: src:tests
         run: |
-          pip install "$CORE_PKG" "$TESTSUITE_PKG"
-          pip install -r requirements.txt
-          pip install -r requirements-test.txt
+          python -m pytest tests/rhosocial/activerecord_bigquery_test/feature/rules \
+            -q -p no:warnings \
+            --cov=rhosocial.activerecord.backend.impl.bigquery \
+            --cov-branch --cov-report=xml:coverage-rules.xml
 
-      - name: Install package
+      - name: Rich rendering smoke
+        # requirements-test.txt carries no rich, so the suite above is the
+        # no-rich side: every CLI content assertion runs there. Without this
+        # step the rendering path -- the default ``-o table`` through rich --
+        # is never executed in CI. The smoke set asserts only that a table or
+        # a styled report reached the console, and is connection-free.
         run: |
-          pip install -e . --no-deps
+          python -m pip install rich
+          export PYTHONPATH=src:tests
+          python -m pytest tests/rhosocial/activerecord_bigquery_test/feature/backend/introspection/test_cli_rich_smoke.py -q -p no:warnings
 
-      - name: Run backend tests with coverage
-        run: |
-          COVERAGE=1 bash tests/run_sharded_tests.sh
-        env:
-          PYTHONPATH: tests
-          BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
-          BIGQUERY_ACTIVE_SCENARIOS: bigquery_emulator
-          # Fewer shards + fewer concurrent jobs keep emulator DDL fast: the
-          # error_handling schema fixture rebuilds tables for every test.
-          SHARDS: 2
-          FILE_TIMEOUT: 1200
-          TEST_TIMEOUT: 300
-        timeout-minutes: 45
-
-      - name: Upload coverage to Codecov
+      - name: Upload coverage
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
-          flags: unittests,python-3.12
-          name: codecov-bigquery-3.12
+          files: ./coverage-rules.xml
+          flags: unittests,python-3.14
+          name: codecov-bigquery-rules
           fail_ci_if_error: false
 
+  feature:
+    name: Run tests with Python 3.14 / Feature ${{ matrix.feature }}
+    needs: formal-rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Declarative service: GitHub creates and destroys the container for each
+    # job, exactly like the other database backends.
+    services:
+      bigquery:
+        image: ghcr.io/goccy/bigquery-emulator:latest
+        env:
+          BIGQUERY_EMULATOR_PROJECT: test
+          BIGQUERY_EMULATOR_DATASET: test_dataset
+        ports:
+          - 9050:9050
+          - 9060:9060
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        # One job per feature directory, and one per subdirectory of the two
+        # large ones. The suite's fixtures create tables once per session and
+        # truncate between tests, so a directory runs in one process against
+        # one emulator. The emulator is a single SQLite-backed process: a job
+        # holding fourteen directories at xdist width 8 does not finish, so
+        # `basic` and `query` are split to their subdirectories instead of
+        # aggregated behind a `targets` list.
+        feature:
+          - adapters
+          - backend
+          - basic/bulk_crud
+          - basic/crud
+          - basic/crud_composite_pk
+          - basic/events
+          - basic/expressions
+          - basic/field_generation
+          - basic/fields
+          - basic/nopk
+          - basic/readonly
+          - basic/transaction
+          - basic/type_adapter
+          - basic/types
+          - basic/types_complex
+          - basic/types_long_content
+          - cli_contracts
+          - cte
+          - ddl
+          - logging
+          - query/aggregate
+          - query/basic
+          - query/bigquery
+          - query/connection
+          - query/core
+          - query/cross_schema
+          - query/eager_loading
+          - query/error_handling/test_error_handling.py
+          - query/error_handling/test_error_handling_async.py
+          - query/joins
+          - query/json
+          - query/logging
+          - query/optimization
+          - query/range_queries
+          - query/relation
+          - query/special
+          - query/typed_column
+          - query/window_functions
+          - query/worker
+          - query_integration
+          - setop
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
 
+      - name: Install dependencies
+        run: |
+          pip install "$CORE_PKG" "$TESTSUITE_PKG"
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
+          pip install -e . --no-deps
+
+      - name: Wait for BigQuery emulator
+        run: |
+          for _ in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:9050/ || true)
+            if [ -n "$code" ] && [ "$code" != "000" ]; then
+              echo "emulator ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "emulator did not become ready" >&2
+          exit 1
+
+      - name: Compute the coverage file name
+        # GitHub's expression language has no replace(). Matrix values contain
+        # slashes (``query/error_handling/test_error_handling.py``), which
+        # cannot appear in a file name, so the sanitiser is a shell step.
+        run: echo "COVERAGE_NAME=${FEATURE//\//_}" >> "$GITHUB_ENV"
+        env:
+          FEATURE: ${{ matrix.feature }}
+
+      - name: Run ${{ matrix.feature }} tests
+        env:
+          PYTHONPATH: tests
+          BIGQUERY_SCENARIOS_CONFIG_PATH: tests/config/bigquery_scenarios.yaml
+          BIGQUERY_ACTIVE_SCENARIOS: bigquery_emulator
+        run: |
+          targets="${{ matrix.targets }}"
+          if [ -z "$targets" ]; then
+            targets="${{ matrix.feature }}"
+          fi
+          paths=""
+          for name in $targets; do
+            paths="$paths tests/rhosocial/activerecord_bigquery_test/feature/$name"
+          done
+          # Like the other database backends: xdist workers, each using its
+          # own dataset (the scenario derives the dataset name from the test
+          # directory). --dist=loadgroup keeps shared-dataset tests together.
+          python -m pytest $paths \
+            -q -p no:warnings -o asyncio_mode=auto \
+            -n 8 --dist=loadgroup \
+            --cov=rhosocial.activerecord.backend.impl.bigquery \
+            --cov-branch --cov-report=xml:coverage-$COVERAGE_NAME.xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage-${{ env.COVERAGE_NAME }}.xml
+          flags: unittests,python-3.14,bigquery-${{ env.COVERAGE_NAME }}
+          name: codecov-bigquery-${{ env.COVERAGE_NAME }}
+          fail_ci_if_error: false
