@@ -17,6 +17,7 @@ from ....dialect.mixins.ddl_sequence import SequenceMixin
 from ....expression.objects import Sequence, Table
 from ....expression.statements import DropSequenceStatement, DropTableStatement
 from ....suggestion import (
+    ChangePointFallback,
     DropTableRequest,
     DropTableSuggestion,
     PartitionProperty,
@@ -133,4 +134,22 @@ class BigQueryDropTableSuggestionMixin:
             owned_sequences=owned_sequences,
             external_sequences=external_sequences,
             sequence_dispositions=dispositions,
+            alternatives=(
+                ()
+                if supported
+                else (
+                    (ChangePointFallback.SUPPLY_DECLARATION,)
+                    if not isinstance(table, Table)
+                    else (ChangePointFallback.MIGRATION,)
+                )
+            ),
+            reason=(
+                ""
+                if supported
+                else (
+                    "DROP TABLE needs an expression Table reference"
+                    if not isinstance(table, Table)
+                    else "this dialect cannot drop tables"
+                )
+            ),
         )

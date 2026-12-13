@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from ....expression.objects import Table
 from ....suggestion import (
+    ChangePointFallback,
     ConstraintKind,
     CreateTableSuggestion,
     PartitionProperty,
@@ -114,4 +115,22 @@ class BigQueryCreateTableSuggestionMixin:
             layout=layout,
             generated_key=generated_key,
             partition=request.partition,
+            alternatives=(
+                ()
+                if supported
+                else (
+                    (ChangePointFallback.SUPPLY_DECLARATION,)
+                    if not isinstance(table, Table)
+                    else (ChangePointFallback.MIGRATION,)
+                )
+            ),
+            reason=(
+                ""
+                if supported
+                else (
+                    "CREATE TABLE needs an expression Table reference"
+                    if not isinstance(table, Table)
+                    else "this dialect cannot create tables"
+                )
+            ),
         )
