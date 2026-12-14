@@ -10,17 +10,30 @@ column set has no array/dict transport for them beyond the explicit adapters.
 The answer lives in the fixed suggestion namespace; both backend classes inherit
 it, so the sync and async backends answer from the same code.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_adapters import (
+    DataAdapterEntry,
+    DataAdapterRequest,
     DataAdapterSuggestion,
+    data_adapter_answer,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    TypeFallback,
+    type_property_reports,
 )
 
 __all__ = ["BigQueryDataAdapterSuggestionMixin"]
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_DATA_ADAPTER_REQUEST = DataAdapterRequest()
 
 
 class BigQueryDataAdapterSuggestionMixin:
     """BigQuery's data-adapter suggestion: defaults plus its own driver pairs."""
 
-    def suggest_data_adapters(self) -> DataAdapterSuggestion:
+    def suggest_data_adapters(
+        self, request: DataAdapterRequest = _DEFAULT_DATA_ADAPTER_REQUEST
+    ) -> DataAdapterSuggestion:
         """Portable defaults, completed by the pairs this backend's driver accepts.
 
         ``AsyncBigQueryBackend`` is a separate hierarchy that inherits this
@@ -61,4 +74,15 @@ class BigQueryDataAdapterSuggestionMixin:
         ]
 
         suggestions = merge_adapter_suggestions(base, type_mappings, self.adapter_registry)
-        return DataAdapterSuggestion(table=suggestions)
+        entries = {}
+        for python_type, pair in suggestions.items():
+            if pair is None or pair[0] is None:
+                entries[python_type] = DataAdapterEntry.refused(
+                    (TypeFallback.SUPPLY_DECLARATION, TypeFallback.NATIVE_PASSTHROUGH),
+                    "no adapter is registered for this type; declare one with "
+                    "UseAdapter or let the driver bind it natively",
+                )
+            else:
+                entries[python_type] = DataAdapterEntry.valued(*pair)
+        reports = type_property_reports(request.requested, request.requested)
+        return data_adapter_answer(entries, request, DataAdapterSuggestion, reports)

@@ -1,28 +1,34 @@
 # tests/rhosocial/activerecord_bigquery_test/feature/backend/dialect/test_collection_suggestion_verdict.py
-"""Collection suggestions distinguish listed, unlisted and unpublished.
+"""Collection suggestions answer one question per key: what did you decide?
 
-The table answers one question -- "which member does this backend suggest for
-this key" -- and the verdict says why a key has no member. A key that is
-missing from a published table is ``unlisted``; a key looked up in an
-unpublished table is ``unpublished``, not a missing member. Reading the second
-as the first is what makes an unpublished answer look like a suggestion the
-backend simply does not carry.
-
-The BigQuery answers are ordinary published tables, so their members are
-``listed`` and a type the backend does not commit to is ``unlisted``.
+The table answers "which member does this backend suggest for this key" and
+``verdict`` projects the entry's ``(status, state)`` pair. A key that is missing
+from the table is ``satisfied/absent`` -- no decision was needed -- never a
+refusal. BigQuery's tables are complete for the framework keys, so a member is
+listed and a type the backend does not commit to is absent.
 """
 
 import pytest
+from rhosocial.activerecord.backend.expression.types import IntegerType
 from rhosocial.activerecord.backend.suggestion import (
+    ColumnTypeEntry,
     ColumnTypeSuggestion,
+    DataAdapterEntry,
     DataAdapterSuggestion,
+    DataTypeEntry,
     DataTypeSuggestion,
     SpecificColumnTypeSuggestion,
     SpecificDataTypeSuggestion,
+    SubstituteTypeEntry,
     SubstituteTypeSuggestion,
+    SuggestionAnswerStatus,
+    SuggestionValueState,
 )
 
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
+
+_ABSENT = (SuggestionAnswerStatus.SATISFIED, SuggestionValueState.ABSENT)
+_VALUED = (SuggestionAnswerStatus.SATISFIED, SuggestionValueState.VALUED)
 
 
 @pytest.fixture
@@ -30,51 +36,66 @@ def dialect():
     return BigQueryDialect()
 
 
-def test_a_published_table_lists_members_and_reports_absent_ones():
-    suggestion = ColumnTypeSuggestion({int: object, float: None})
-    assert suggestion.published is True
-    assert suggestion.verdict(int) == "listed"
-    assert suggestion.verdict(float) == "unlisted"
-    assert suggestion.verdict(str) == "unlisted"
-
-
-def test_an_unpublished_table_is_a_third_verdict():
-    suggestion = ColumnTypeSuggestion({}, published=False)
-    assert suggestion.published is False
-    assert suggestion.verdict(int) == "unpublished"
+def test_a_column_table_lists_members_and_reports_absent_ones():
+    suggestion = ColumnTypeSuggestion.from_table(
+        {
+            int: ColumnTypeEntry.valued(object),
+            float: ColumnTypeEntry.absent(),
+        }
+    )
+    assert suggestion.verdict(int) == _VALUED
+    assert suggestion.verdict(float) == _ABSENT
+    assert suggestion.verdict(str) == _ABSENT
 
 
 def test_specific_and_substitute_tables_share_the_verdict_vocabulary():
-    specific_column = SpecificColumnTypeSuggestion({int: object})
-    assert specific_column.verdict(int) == "listed"
-    assert specific_column.verdict(str) == "unlisted"
+    specific_column = SpecificColumnTypeSuggestion.from_table({int: ColumnTypeEntry.valued(object)})
+    assert specific_column.verdict(int) == _VALUED
+    assert specific_column.verdict(str) == _ABSENT
 
-    data_type = DataTypeSuggestion({int: object}, published=False)
-    assert data_type.verdict(int) == "unpublished"
+    data_type = DataTypeSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        {int: DataTypeEntry.valued(IntegerType())},
+    )
+    assert data_type.verdict(int) == _VALUED
+    assert data_type.verdict(str) == _ABSENT
 
-    specific_data = SpecificDataTypeSuggestion({int: object})
-    assert specific_data.verdict(int) == "listed"
-    assert specific_data.verdict(str) == "unlisted"
+    specific_data = SpecificDataTypeSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        {int: DataTypeEntry.valued(IntegerType())},
+    )
+    assert specific_data.verdict(int) == _VALUED
+    assert specific_data.verdict(str) == _ABSENT
 
-    substitute = SubstituteTypeSuggestion({"json": dict})
-    assert substitute.verdict("json") == "listed"
-    assert substitute.verdict("array") == "unlisted"
+    substitute = SubstituteTypeSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        {"json": SubstituteTypeEntry.for_concept("json", dict)},
+    )
+    assert substitute.verdict("json") == _VALUED
+    assert substitute.verdict("array") == _ABSENT
 
-    adapters = DataAdapterSuggestion({int: (object, int)})
-    assert adapters.verdict(int) == "listed"
-    assert adapters.verdict(str) == "unlisted"
+    adapters = DataAdapterSuggestion(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        {int: DataAdapterEntry.valued(object(), int)},
+    )
+    assert adapters.verdict(int) == _VALUED
+    assert adapters.verdict(str) == _ABSENT
 
 
-def test_bigquery_answers_are_published_tables(dialect):
-    assert dialect.suggest_column_types().published is True
-    assert dialect.suggest_data_types().published is True
+def test_bigquery_answers_are_non_empty_tables(dialect):
+    assert dialect.suggest_column_types().table
+    assert dialect.suggest_data_types().table
 
 
-def test_a_published_bigquery_table_lists_its_member_and_unlists_others(dialect):
+def test_a_bigquery_table_lists_its_member_and_unlists_others(dialect):
     columns = dialect.suggest_column_types()
-    assert columns.verdict(str) == "listed"
-    assert columns.verdict(complex) == "unlisted"
+    assert columns.verdict(str) == _VALUED
+    assert columns.verdict(complex) == _ABSENT
 
     data_types = dialect.suggest_data_types()
-    assert data_types.verdict(int) == "listed"
-    assert data_types.verdict(complex) == "unlisted"
+    assert data_types.verdict(int) == _VALUED
+    assert data_types.verdict(complex) == _ABSENT

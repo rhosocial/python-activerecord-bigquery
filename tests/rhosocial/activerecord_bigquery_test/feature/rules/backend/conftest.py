@@ -41,13 +41,7 @@ def registry():
     return BIGQUERY_EXPRESSION_REGISTRY
 
 
-SUGGESTION_BASELINE = {
-    "SUG-01": frozenset(
-        {
-            "create_table_layout_suggestion.py::state=actions",
-        }
-    ),
-}
+SUGGESTION_BASELINE = {}
 
 
 @pytest.fixture

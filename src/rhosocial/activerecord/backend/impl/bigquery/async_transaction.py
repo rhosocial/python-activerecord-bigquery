@@ -9,6 +9,9 @@ from rhosocial.activerecord.backend.errors import (
     TransactionError,
     UnsupportedIsolationLevelError,
 )
+from rhosocial.activerecord.backend.suggestion.definitions.isolation_levels import (
+    IsolationVerdict,
+)
 from rhosocial.activerecord.backend.transaction import IsolationLevel
 from rhosocial.activerecord.logging.defaults import get_logger
 
@@ -31,7 +34,7 @@ class AsyncBigQueryTransactionManager:
         if level is None:
             return
         dialect = self.connection.dialect
-        if dialect.suggest_isolation_levels().verdict(level) != "listed":
+        if dialect.suggest_isolation_levels().verdict(level) is not IsolationVerdict.LISTED:
             raise UnsupportedIsolationLevelError(
                 level.name,
                 dialect.name,

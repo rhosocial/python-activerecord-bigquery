@@ -221,7 +221,8 @@ def test_every_substitute_is_a_type_bigquery_renders(dialect):
     named-enum case); being rendered is.
     """
     supported = _supported_data_types(dialect)
-    for key, substitute in dialect.suggest_substitute_types().mapping.items():
+    for key, entry in dialect.suggest_substitute_types().mapping.items():
+        substitute = entry.value
         assert isinstance(substitute, type) and issubclass(substitute, DataType), (
             f"suggest_substitute_types()[{key!r}] must be a DataType subclass, "
             f"got {substitute!r}"
@@ -244,7 +245,10 @@ def test_the_substitutes_are_the_ones_bigquery_stores(dialect):
     ``interval`` -> ``INT64``: no duration type; ``INTERVAL`` is only the
     operand of date arithmetic and ``n`` is an ``INT64`` count of one unit.
     """
-    assert dialect.suggest_substitute_types().mapping == {
+    assert {
+        concept: entry.value
+        for concept, entry in dialect.suggest_substitute_types().mapping.items()
+    } == {
         "binary": BlobType,
         "varbinary": BlobType,
         "enum": VarCharType,
@@ -306,7 +310,7 @@ def test_xml_is_a_substitution_and_json_is_not(dialect):
     """
     assert _render(dialect, "json") == "JSON"
     assert _render(dialect, "jsonb") == "JSON"
-    assert dialect.suggest_substitute_types().mapping["xml"] is TextType
+    assert dialect.suggest_substitute_types().mapping["xml"].value is TextType
     assert not issubclass(XmlType, (TextType, JsonType)), (
         "XmlType is a distinct semantic type; it is not text and not JSON"
     )

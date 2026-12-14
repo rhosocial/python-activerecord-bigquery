@@ -11,7 +11,11 @@ from rhosocial.activerecord.backend.suggestion import BatchLimitsSuggestion
 
 
 def _stub_limits(monkeypatch, model, limits):
-    monkeypatch.setattr(type(model.backend().dialect), "suggest_batch_limits", lambda self: limits)
+    monkeypatch.setattr(
+        type(model.backend().dialect),
+        "suggest_batch_limits",
+        lambda self, request: limits,
+    )
 
 
 class TestBulkCreateChunking:

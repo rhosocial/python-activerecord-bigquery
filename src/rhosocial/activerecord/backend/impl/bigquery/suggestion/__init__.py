@@ -24,6 +24,7 @@ from .data_type_suggestion import BigQueryDataTypeSuggestionMixin
 from .dml_returning_suggestion import BigQueryDMLReturningSuggestionMixin
 from .function_suggestion import BigQueryFunctionSuggestionMixin
 from .generated_key_suggestion import BigQueryGeneratedKeySuggestionMixin
+from .index_suggestion import BigQueryIndexSuggestionMixin
 from .partition_add_suggestion import BigQueryPartitionAddSuggestionMixin
 from .partition_build_suggestion import BigQueryPartitionBuildSuggestionMixin
 from .partition_drop_suggestion import BigQueryPartitionDropSuggestionMixin
@@ -53,6 +54,7 @@ __all__ = [
     "BigQueryCreateTableLayoutSuggestionMixin",
     "BigQueryFunctionSuggestionMixin",
     "BigQueryGeneratedKeySuggestionMixin",
+    "BigQueryIndexSuggestionMixin",
     "BigQueryColumnReorderSuggestionMixin",
     "BigQueryTableConstraintChangeSuggestionMixin",
     "BigQueryTableIndexChangeSuggestionMixin",

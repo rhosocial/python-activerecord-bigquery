@@ -4,16 +4,18 @@
 Every answer here is read off the official GoogleSQL DDL reference and the
 capability probes this backend already declares. No expression class or SQL
 string is invented: an actionable answer reuses existing core statements and
-actions, and an unsupported answer is the explicit ``False`` tri-state. The
-reason for each ``False`` is recorded next to the answer and pinned by the
-tests; no constructor is handed SQL text assembled by this module.
+actions, and an unsupported answer is an explicit refusal. The reason for each
+refusal is recorded next to the answer and pinned by the tests; no constructor
+is handed SQL text assembled by this module.
 
-A refusal also reports, per property the point carries, why that property
-cannot be honoured, and names the alternatives BigQuery does offer -- by their
-``ChangePointFallback`` kind, since what the renderer spells for each kind is
-the renderer's business; the wording that says how to use the kind stays in
-``reason``. Only the properties the point's contract actually carries are
-reported, in the order the contract lists them.
+Each family takes its own frozen request (facts only) and returns the family's
+frozen answer carrying ``status`` / ``state``, the ordered chain, a typed
+``ChangePointFallback`` alternative and a reason. A request that carries no
+change is answered ``satisfied/absent`` -- never refused. A refusal reports,
+per property the request carries, why that property cannot be honoured, and
+names the alternatives BigQuery does offer by their kind, since what the
+renderer spells for each kind is the renderer's business; the wording that says
+how to use the kind stays in ``reason``.
 
 Source of the grammar quoted below (transcribed and verified by the existing
 capability modules and tests, not re-measured here):
@@ -43,11 +45,11 @@ capability modules and tests, not re-measured here):
   TABLE`` is a destructive rebuild that deletes every row, so it is not offered
   here (the same rule that forbids destructive drop+add chains for column
   reorder). A data-preserving rebuild must be a separate, explicitly authorized
-  migration plan; every scheme-change point here answers ``False``.
+  migration plan; a changed scheme is therefore refused with ``REBUILD`` and
+  ``AUTHORISED_PLAN``.
 """
 
-from dataclasses import replace
-from typing import Any, Mapping, Sequence
+from typing import Any, Mapping
 
 from rhosocial.activerecord.backend.expression import AlterTableStatement
 from rhosocial.activerecord.backend.expression.bases import BaseExpression
@@ -58,13 +60,22 @@ from rhosocial.activerecord.backend.expression.statements import (
     TableConstraint,
     TableForeignKeyConstraint,
 )
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.change_plan import (
     ChangePointFallback,
+    ChangePointProperty,
+    ColumnReorderRequest,
     ColumnReorderSuggestion,
+    PartitionSchemeChangeRequest,
     PartitionSchemeChangeSuggestion,
+    TableConstraintChangeRequest,
     TableConstraintChangeSuggestion,
+    TableIndexChangeRequest,
     TableIndexChangeSuggestion,
-    suggestion_property_reports,
+    change_point_reports,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.state import (
+    SuggestionAnswerStatus,
+    SuggestionValueState,
 )
 
 __all__ = [
@@ -74,31 +85,12 @@ __all__ = [
     "BigQueryPartitionSchemeChangeSuggestionMixin",
 ]
 
-
-def _refuse(
-    point: Any,
-    requested: Sequence[str],
-    reasons: Mapping[str, str],
-    *,
-    reason: str,
-    alternatives: Sequence[ChangePointFallback] = (),
-) -> Any:
-    """Copy the point into an explicit ``False`` answer that explains itself.
-
-    The context fields stay as the caller built them; only the tri-state,
-    alternatives, reason and per-property reports change. A refusal therefore
-    still names the table and the declarations it was asked about.
-    ``alternatives`` carries ``ChangePointFallback`` kinds, so the caller reads
-    which mechanism is open to it; the words that spell each kind out stay in
-    ``reason``.
-    """
-    return replace(
-        point,
-        operations=False,
-        alternatives=tuple(alternatives),
-        reason=reason,
-        property_reports=suggestion_property_reports(requested, (), reasons),
-    )
+#: One immutable default per family: the requests are frozen, so sharing them
+#: as parameter defaults is safe and the signatures stay free of a call.
+_DEFAULT_COLUMN_REORDER_REQUEST = ColumnReorderRequest()
+_DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST = TableConstraintChangeRequest()
+_DEFAULT_TABLE_INDEX_CHANGE_REQUEST = TableIndexChangeRequest()
+_DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST = PartitionSchemeChangeRequest()
 
 
 def _signature(value: Any) -> Any:
@@ -119,21 +111,73 @@ def _signature(value: Any) -> Any:
     return value
 
 
+def _absent(request: Any, suggestion_class: Any) -> Any:
+    """Answer ``satisfied/absent``: the request carries no change to apply."""
+    return suggestion_class(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.ABSENT,
+        property_reports=change_point_reports(request.requested, request.requested),
+    )
+
+
+def _valued(request: Any, suggestion_class: Any, operations: Any) -> Any:
+    """Answer ``satisfied/valued`` with the ordered operation chain."""
+    return suggestion_class(
+        SuggestionAnswerStatus.SATISFIED,
+        SuggestionValueState.VALUED,
+        operations=tuple(operations),
+        property_reports=change_point_reports(request.requested, request.requested),
+    )
+
+
+def _refuse(
+    request: Any,
+    suggestion_class: Any,
+    reasons: Mapping[str, str],
+    *,
+    reason: str,
+    alternatives: Any,
+) -> Any:
+    """Answer ``refused/absent`` with typed alternatives and per-property reports.
+
+    Every requested property is reported as not honoured, with the reason the
+    caller supplied for it (or a generic one). ``alternatives`` carries
+    ``ChangePointFallback`` kinds, so the caller reads which mechanism is open
+    to it; the words that spell each kind out stay in ``reason``.
+    """
+    generic = "BigQuery cannot honour this property for the requested change"
+    report_reasons = {}
+    for item in request.requested:
+        name = item.value if isinstance(item, ChangePointProperty) else str(item)
+        report_reasons[name] = reasons.get(name, generic)
+    return suggestion_class(
+        SuggestionAnswerStatus.REFUSED,
+        SuggestionValueState.ABSENT,
+        alternatives=tuple(alternatives),
+        reason=reason,
+        property_reports=change_point_reports(request.requested, (), report_reasons),
+    )
+
+
 class BigQueryColumnReorderSuggestionMixin:
     """Column order is fixed at CREATE time; GoogleSQL has no position clause."""
 
-    def suggest_column_reorder(self, point: ColumnReorderSuggestion) -> ColumnReorderSuggestion:
-        """Refuse to reorder: neither a statement nor a declaration node exists.
+    def suggest_column_reorder(
+        self, request: ColumnReorderRequest = _DEFAULT_COLUMN_REORDER_REQUEST
+    ) -> ColumnReorderSuggestion:
+        """Refuse a real reorder: neither a statement nor a declaration node exists.
 
-        ``ColumnReorderSuggestion`` carries only names and orders. Rebuilding a
-        table to change its column order would need the full column
-        declarations, which the point does not carry, and a rebuilt table is
-        not a reorder of the existing one anyway. ``False`` is therefore the
-        honest answer without inventing a node or SQL.
+        A request whose old and new order agree (including one that carries no
+        order at all) is no change and answers ``satisfied/absent``. A real
+        reorder is refused: rebuilding a table to change its column order would
+        need the full column declarations and is not a reorder of the existing
+        table anyway.
         """
+        if request.old_order == request.new_order:
+            return _absent(request, ColumnReorderSuggestion)
         return _refuse(
-            point,
-            ("table_name", "old_fields", "new_fields"),
+            request,
+            ColumnReorderSuggestion,
             {
                 "table_name": "there is no reorder statement to target a table with",
                 "old_fields": (
@@ -159,11 +203,12 @@ class BigQueryTableConstraintChangeSuggestionMixin:
     """Named foreign keys can be added and dropped; nothing else can."""
 
     def suggest_table_constraint_change(
-        self, point: TableConstraintChangeSuggestion
+        self,
+        request: TableConstraintChangeRequest = _DEFAULT_TABLE_CONSTRAINT_CHANGE_REQUEST,
     ) -> TableConstraintChangeSuggestion:
         """Return one-action ``ALTER TABLE`` statements for changed named FKs.
 
-        The chain is available only when the point carries real
+        The chain is available only when the request carries real
         ``TableConstraint`` instances with a ``TableForeignKeyConstraint``
         branch, a name, and ``not_enforced=True`` -- the shape the ADD
         production requires. The planner's frozen ``("params", ...)``
@@ -173,24 +218,26 @@ class BigQueryTableConstraintChangeSuggestionMixin:
         every statement carries exactly one action because GoogleSQL permits
         one action per ``ALTER TABLE``.
         """
-        old = tuple(point.old_constraints or ())
-        new = tuple(point.new_constraints or ())
+        old = tuple(request.old_constraints or ())
+        new = tuple(request.new_constraints or ())
         if not old and not new:
-            return TableConstraintChangeSuggestion(operations=None)
-
-        requested = (
-            "table_name",
-            "old_constraint_declarations",
-            "new_constraint_declarations",
-        )
+            return _absent(request, TableConstraintChangeSuggestion)
 
         candidates = old + new
         if any(not isinstance(item, TableConstraint) for item in candidates):
             return _refuse(
-                point,
-                requested,
+                request,
+                TableConstraintChangeSuggestion,
                 {
                     "table_name": "the table is not altered: the declarations cannot be rendered",
+                    "old_constraints": (
+                        "an old constraint is a frozen projection, not a TableConstraint "
+                        "declaration"
+                    ),
+                    "new_constraints": (
+                        "a new constraint is a frozen projection, not a TableConstraint "
+                        "declaration"
+                    ),
                     "old_constraint_declarations": (
                         "the old constraints are frozen projections, not TableConstraint "
                         "declarations"
@@ -211,18 +258,18 @@ class BigQueryTableConstraintChangeSuggestionMixin:
             )
         if any(not isinstance(item.branch, TableForeignKeyConstraint) for item in candidates):
             return _refuse(
-                point,
-                requested,
+                request,
+                TableConstraintChangeSuggestion,
                 {
                     "table_name": (
                         "the table is not altered: the constraint kind has no ADD or "
                         "DROP production"
                     ),
-                    "old_constraint_declarations": (
+                    "old_constraints": (
                         "an old declaration is not a table-level foreign key, the only "
                         "nameable kind"
                     ),
-                    "new_constraint_declarations": (
+                    "new_constraints": (
                         "a new declaration is not a table-level foreign key, the only "
                         "nameable kind"
                     ),
@@ -237,14 +284,14 @@ class BigQueryTableConstraintChangeSuggestionMixin:
             )
         if any(not isinstance(item.name, str) or not item.name.strip() for item in candidates):
             return _refuse(
-                point,
-                requested,
+                request,
+                TableConstraintChangeSuggestion,
                 {
                     "table_name": (
                         "the table is not altered: the constraint has no name to target"
                     ),
-                    "old_constraint_declarations": "an old foreign key carries no name",
-                    "new_constraint_declarations": "a new foreign key carries no name",
+                    "old_constraints": "an old foreign key carries no name",
+                    "new_constraints": "a new foreign key carries no name",
                 },
                 reason=(
                     "only a named foreign key can be added or dropped; a constraint "
@@ -257,18 +304,18 @@ class BigQueryTableConstraintChangeSuggestionMixin:
         # without that marker would render SQL the grammar does not accept.
         if any(item.enforced or not item.not_enforced for item in new):
             return _refuse(
-                point,
-                requested,
+                request,
+                TableConstraintChangeSuggestion,
                 {
                     "table_name": (
                         "the table is not altered: the ADD production cannot render an "
                         "enforced key"
                     ),
-                    "old_constraint_declarations": (
+                    "old_constraints": (
                         "the refusal is on the new declarations, so the old ones are "
                         "not rendered"
                     ),
-                    "new_constraint_declarations": (
+                    "new_constraints": (
                         "a new foreign key is enforced or lacks NOT ENFORCED, which the "
                         "ADD production rejects"
                     ),
@@ -282,19 +329,15 @@ class BigQueryTableConstraintChangeSuggestionMixin:
                 alternatives=(ChangePointFallback.OTHER_CLAUSE,),
             )
 
-        table_name = point.table_name
+        table_name = request.table_name
         if not isinstance(table_name, str) or not table_name.strip():
             return _refuse(
-                point,
-                requested,
+                request,
+                TableConstraintChangeSuggestion,
                 {
-                    "table_name": "the point carries no table name to alter",
-                    "old_constraint_declarations": (
-                        "no statement is built until there is a table to alter"
-                    ),
-                    "new_constraint_declarations": (
-                        "no statement is built until there is a table to alter"
-                    ),
+                    "table_name": "the request carries no table name to alter",
+                    "old_constraints": "no statement is built until there is a table to alter",
+                    "new_constraints": "no statement is built until there is a table to alter",
                 },
                 reason=(
                     "no table was supplied to alter, so the change point has to carry "
@@ -317,29 +360,34 @@ class BigQueryTableConstraintChangeSuggestionMixin:
             if previous is None or _signature(previous) != _signature(constraint):
                 action = AddTableConstraintAction(self, constraint)
                 chain.append(AlterTableStatement(self, table, action))
-        operations = tuple(chain)
-        if not operations:
-            return TableConstraintChangeSuggestion(operations=None)
-        return TableConstraintChangeSuggestion(operations=operations)
+        if not chain:
+            return _absent(request, TableConstraintChangeSuggestion)
+        return _valued(request, TableConstraintChangeSuggestion, chain)
 
 
 class BigQueryTableIndexChangeSuggestionMixin:
     """BigQuery has no plain index DDL the shared nodes could express."""
 
     def suggest_table_index_change(
-        self, point: TableIndexChangeSuggestion
+        self, request: TableIndexChangeRequest = _DEFAULT_TABLE_INDEX_CHANGE_REQUEST
     ) -> TableIndexChangeSuggestion:
         """Refuse an index change: only SEARCH / AI INDEX exist, and unmodelled.
 
-        The frozen point names indexes, not search-index declarations, so even
-        the family BigQuery does have could not be constructed from it without
-        inventing parameters and SQL.
+        The request names indexes, not search-index declarations, so even the
+        family BigQuery does have could not be constructed from it without
+        inventing parameters and SQL. A request with no old/new index facts is
+        no change and answers ``satisfied/absent``.
         """
+        if not request.old_indexes and not request.new_indexes:
+            if not request.old_index_declarations and not request.new_index_declarations:
+                return _absent(request, TableIndexChangeSuggestion)
         return _refuse(
-            point,
-            ("table_name", "old_index_declarations", "new_index_declarations"),
+            request,
+            TableIndexChangeSuggestion,
             {
                 "table_name": "there is no index statement to target a table with",
+                "old_indexes": "no statement exists to drop or alter an old index",
+                "new_indexes": "no statement exists to create or alter a new index",
                 "old_index_declarations": (
                     "no statement exists to drop or alter an old index declaration"
                 ),
@@ -361,9 +409,10 @@ class BigQueryPartitionSchemeChangeSuggestionMixin:
     """No in-place ALTER exists; a destructive rebuild is never offered."""
 
     def suggest_partition_scheme_change(
-        self, point: PartitionSchemeChangeSuggestion
+        self,
+        request: PartitionSchemeChangeRequest = _DEFAULT_PARTITION_SCHEME_CHANGE_REQUEST,
     ) -> PartitionSchemeChangeSuggestion:
-        """Refuse every scheme change: there is no in-place answer.
+        """Refuse a real scheme change; answer ``absent`` when nothing changed.
 
         BigQuery has no in-place ALTER of the partition scheme -- partitioning
         is declared at ``CREATE TABLE`` time through ``PARTITION BY`` and no
@@ -372,19 +421,33 @@ class BigQueryPartitionSchemeChangeSuggestionMixin:
         rebuild that deletes every row, so it is not offered here: the same
         rule that already forbids destructive drop+add chains for column
         reorder. A data-preserving rebuild must be a separate,
-        explicitly authorized migration plan, never an automatic answer. Every point
-        therefore answers ``False`` (``unaddressable``), including one carrying a
-        complete rebuild statement: ``resolve_suggestions`` appends returned
-        expressions verbatim to the executable statement list, so even a
-        well-formed chain would delete data when applied.
+        explicitly authorized migration plan, never an automatic answer. A
+        request with no change (old and new agree, or neither is supplied) is
+        answered ``satisfied/absent``.
         """
+        old = request.old_partition
+        new = request.new_partition
+        old_declaration = request.old_partition_declaration
+        new_declaration = request.new_partition_declaration
+        if old is None and new is None and old_declaration is None and new_declaration is None:
+            return _absent(request, PartitionSchemeChangeSuggestion)
+        if _signature(old) == _signature(new) and _signature(old_declaration) == _signature(
+            new_declaration
+        ):
+            return _absent(request, PartitionSchemeChangeSuggestion)
         return _refuse(
-            point,
-            ("table_name", "old_partition_declaration", "new_partition_declaration"),
+            request,
+            PartitionSchemeChangeSuggestion,
             {
-                "table_name": ("there is no in-place scheme statement to target a table with"),
+                "table_name": "there is no in-place scheme statement to target a table with",
+                "old_partition": (
+                    "no statement exists to rewrite an old partition declaration in place"
+                ),
+                "new_partition": (
+                    "no statement exists to apply a new partition declaration in place"
+                ),
                 "old_partition_declaration": (
-                    "no statement exists to rewrite an old partition declaration in " "place"
+                    "no statement exists to rewrite an old partition declaration in place"
                 ),
                 "new_partition_declaration": (
                     "no statement exists to apply a new partition declaration in place"

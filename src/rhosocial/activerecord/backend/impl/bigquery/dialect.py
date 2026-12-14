@@ -124,6 +124,7 @@ from .suggestion import (
     BigQueryBatchLimitsSuggestionMixin,
     BigQueryDMLReturningSuggestionMixin,
     BigQueryGeneratedKeySuggestionMixin,
+    BigQueryIndexSuggestionMixin,
 )
 
 
@@ -205,6 +206,10 @@ class BigQueryDialect(
     # hard count, so a multi-row INSERT is capped by the parameters one row
     # contributes. Before SQLDialectBase; overrides no core-declared member.
     BigQueryBatchLimitsSuggestionMixin,
+    # Index families: SEARCH and VECTOR are the index kinds this dialect's
+    # DDL reference documents, while its plain-index probes all answer False.
+    # A suggestion hook; it overrides no core-declared member.
+    BigQueryIndexSuggestionMixin,
     # Suggested data types: the DDL half of the type answer, ahead of
     # BigQueryTypeSupportMixin (whose core DataTypeMixin otherwise withholds
     # the table) so BigQuery's answers win the lookup.

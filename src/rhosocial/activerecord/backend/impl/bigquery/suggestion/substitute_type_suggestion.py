@@ -1,17 +1,26 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/suggestion/substitute_type_suggestion.py
 """BigQuery's substitute-type table: core concepts this backend stores otherwise."""
 
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.data_types import (
+    SubstituteTypeEntry,
+    SubstituteTypeRequest,
     SubstituteTypeSuggestion,
+    substitute_type_answer,
 )
 
 __all__ = ["BigQuerySubstituteTypeSuggestionMixin"]
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_SUBSTITUTE_TYPE_REQUEST = SubstituteTypeRequest()
 
 
 class BigQuerySubstituteTypeSuggestionMixin:
     """The mapping half of BigQuery's type-substitution answer."""
 
-    def suggest_substitute_types(self) -> SubstituteTypeSuggestion:
+    def suggest_substitute_types(
+        self, request: SubstituteTypeRequest = _DEFAULT_SUBSTITUTE_TYPE_REQUEST
+    ) -> SubstituteTypeSuggestion:
         """Core types BigQuery stores some other way.
 
         BigQuery's type list is closed, documented and short, so most core
@@ -77,13 +86,16 @@ class BigQuerySubstituteTypeSuggestionMixin:
             VarCharType,
         )
 
-        return SubstituteTypeSuggestion(
-            mapping={
-                "binary": BlobType,
-                "varbinary": BlobType,
-                "enum": VarCharType,
-                "interval": IntegerType,
-                "uuid": VarCharType,
-                "xml": TextType,
-            }
-        )
+        classes = {
+            "binary": BlobType,
+            "varbinary": BlobType,
+            "enum": VarCharType,
+            "interval": IntegerType,
+            "uuid": VarCharType,
+            "xml": TextType,
+        }
+        mapping = {
+            concept: SubstituteTypeEntry.for_concept(concept, substitute)
+            for concept, substitute in classes.items()
+        }
+        return substitute_type_answer(mapping, request)

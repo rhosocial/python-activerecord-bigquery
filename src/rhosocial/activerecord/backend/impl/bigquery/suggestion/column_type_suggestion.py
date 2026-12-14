@@ -107,12 +107,22 @@ Phase 2b's:
   require an explicit cast. That is a rendering obligation on the numeric
   formatters, not a missing capability, so no operation is narrowed for it.
 """
-from rhosocial.activerecord.backend.suggestion.definitions import (
+from rhosocial.activerecord.backend.suggestion.definitions.column_types import (
+    ColumnTypeEntry,
+    ColumnTypeRequest,
     ColumnTypeSuggestion,
+)
+from rhosocial.activerecord.backend.suggestion.definitions.type_suggestion import (
+    TypeFallback,
+    type_property_reports,
 )
 from .specific_column_type_suggestion import BigQuerySpecificColumnTypeSuggestionMixin
 
 __all__ = ["BigQueryColumnTypeSuggestionMixin"]
+
+#: One immutable default: the request is frozen, so sharing it as a parameter
+#: default is safe and the signature stays free of a call.
+_DEFAULT_COLUMN_TYPE_REQUEST = ColumnTypeRequest()
 
 
 class BigQueryColumnTypeSuggestionMixin(BigQuerySpecificColumnTypeSuggestionMixin):
@@ -129,13 +139,28 @@ class BigQueryColumnTypeSuggestionMixin(BigQuerySpecificColumnTypeSuggestionMixi
     docstring. Nothing there was measured against a server.
     """
 
-    def suggest_column_types(self) -> ColumnTypeSuggestion:
-        """A fresh copy of :data:`BIGQUERY_COLUMN_TYPES`, one class per entry.
+    def suggest_column_types(
+        self, request: ColumnTypeRequest = _DEFAULT_COLUMN_TYPE_REQUEST
+    ) -> ColumnTypeSuggestion:
+        """A fresh copy of :data:`BIGQUERY_COLUMN_TYPES`, one entry per key.
 
         Every entry of the protocol's framework-committed list is answered, and
         none is ``None``: BigQuery has a documented type for every value
-        family, so the protocol's last resort never applies here.
+        family, so the protocol's last resort never applies here. A key that a
+        backend-owned table ever answers ``None`` becomes an explicit refusal
+        instead of the old bare ``None``.
         """
         from ..mixins.column_type import BIGQUERY_COLUMN_TYPES
 
-        return ColumnTypeSuggestion(table=dict(BIGQUERY_COLUMN_TYPES))
+        entries = {}
+        for python_type, column_class in BIGQUERY_COLUMN_TYPES.items():
+            if column_class is None:
+                entries[python_type] = ColumnTypeEntry.refused(
+                    (TypeFallback.SUPPLY_DECLARATION, TypeFallback.TEXT_CARRIER),
+                    "BigQuery has no column class for this annotation; supply "
+                    "one with UseColumnType",
+                )
+            else:
+                entries[python_type] = ColumnTypeEntry.valued(column_class)
+        reports = type_property_reports(request.requested, request.requested)
+        return ColumnTypeSuggestion.from_table(entries, request, reports)

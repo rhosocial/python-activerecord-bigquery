@@ -37,6 +37,7 @@ from rhosocial.activerecord.backend.adapters import (
     Vector,
 )
 from rhosocial.activerecord.backend.suggestion.definitions import (
+    ColumnTypeEntry,
     ColumnTypeSuggestion,
     SpecificColumnTypeSuggestion,
     SubstituteTypeSuggestion,
@@ -177,6 +178,11 @@ def resolve(dialect, annotation):
     return _RESOLVE(dialect, annotation, None)
 
 
+def _class(dialect, entry):
+    """The column class one table entry answers (a refusal has ``None``)."""
+    return dialect.suggest_column_types().table[entry].value
+
+
 class TestTableCompleteness:
     """A hole in the table is a silent gap, and the protocol forbids one."""
 
@@ -224,18 +230,18 @@ class TestTableCompleteness:
         have -- as wrong as a hole.
         """
         table = dialect.suggest_column_types().table
-        assert [e for e in COMMON_TYPES if table[e] is None] == []
+        assert [e for e in COMMON_TYPES if table[e].value is None] == []
 
     @pytest.mark.parametrize("entry", COMMON_TYPES, ids=_ENTRY_IDS)
     def test_every_answer_is_a_column_class(self, dialect, entry):
-        answer = dialect.suggest_column_types().table[entry]
+        answer = _class(dialect, entry)
         assert isinstance(answer, type)
         assert issubclass(answer, ColumnBase)
 
     @pytest.mark.parametrize("entry", COMMON_TYPES, ids=_ENTRY_IDS)
     def test_every_entry_resolves_to_its_own_answer(self, dialect, entry):
         """Through the selection, not by reading the dict."""
-        assert resolve(dialect, entry) is dialect.suggest_column_types().table[entry]
+        assert resolve(dialect, entry) is _class(dialect, entry)
 
     @pytest.mark.parametrize("entry", COMMON_TYPES, ids=_ENTRY_IDS)
     def test_every_answer_builds_a_column_that_renders(self, dialect, entry):
@@ -247,8 +253,8 @@ class TestTableCompleteness:
     def test_the_table_is_a_copy(self, dialect):
         """Mutating the answer must not corrupt the module-level constant."""
         first = dialect.suggest_column_types().table
-        first[str] = JSONColumn
-        assert dialect.suggest_column_types().table[str] is StringColumn
+        first[str] = ColumnTypeEntry.valued(JSONColumn)
+        assert dialect.suggest_column_types().table[str].value is StringColumn
 
     def test_the_extra_table_is_empty(self, dialect):
         """This backend models no Python type of its own.
@@ -270,7 +276,7 @@ class TestTableCompleteness:
         ``dict`` cell honest: inventing a ``StructColumn`` here would be 议题 A's
         core-level decision made by accident, in a backend.
         """
-        answer = dialect.suggest_column_types().table[entry]
+        answer = dialect.suggest_column_types().table[entry].value
         assert answer in _CORE_COLUMN_CLASSES
 
     def test_the_capability_mechanism_is_gone(self, dialect):
@@ -291,7 +297,7 @@ class TestBaselineCells:
 
     @pytest.mark.parametrize("entry, expected", BIGQUERY_ANSWERS, ids=_ENTRY_IDS)
     def test_baseline_entry(self, dialect, entry, expected):
-        assert dialect.suggest_column_types().table[entry] is expected
+        assert dialect.suggest_column_types().table[entry].value is expected
 
     def test_the_two_numeric_entries_share_the_one_numeric_class(self, dialect):
         """``float`` and ``Decimal`` both answer ``NumericColumn``.
@@ -307,8 +313,8 @@ class TestBaselineCells:
         numeric formatters, not a different column surface.
         """
         table = dialect.suggest_column_types().table
-        assert table[float] is NumericColumn
-        assert table[decimal.Decimal] is NumericColumn
+        assert table[float].value is NumericColumn
+        assert table[decimal.Decimal].value is NumericColumn
 
     def test_int_is_a_whole_number_here_too(self, dialect):
         """No unsigned integer on this backend, so 议题 C does not arise.
@@ -317,7 +323,7 @@ class TestBaselineCells:
         column class); BigQuery's documented type list has no unsigned integer
         at all, so ``int`` is ``IntegerColumn`` with nothing open behind it.
         """
-        assert dialect.suggest_column_types().table[int] is IntegerColumn
+        assert dialect.suggest_column_types().table[int].value is IntegerColumn
 
     def test_uuid_stays_uuid_column_though_bigquery_has_no_uuid_type(self, dialect):
         """The column class is not the storage type, and the two are separate.
@@ -329,7 +335,7 @@ class TestBaselineCells:
         layer's answer (this backend suggests ``uuid`` -> ``STRING`` there).
         """
         assert resolve(dialect, uuid.UUID) is UUIDColumn
-        assert dialect.suggest_substitute_types().mapping["uuid"].__name__ == "VarCharType"
+        assert dialect.suggest_substitute_types().mapping["uuid"].value.__name__ == "VarCharType"
 
     def test_date_and_time_are_provisional(self, dialect):
         """Core has no ``DateColumn`` / ``TimeColumn`` yet, so one class stands.
@@ -339,8 +345,8 @@ class TestBaselineCells:
         answer is a core gap, not a statement about this backend.
         """
         table = dialect.suggest_column_types().table
-        assert table[datetime.date] is TimestampColumn
-        assert table[datetime.time] is TimestampColumn
+        assert table[datetime.date].value is TimestampColumn
+        assert table[datetime.time].value is TimestampColumn
 
     def test_timedelta_names_the_value_not_the_function_shape(self, dialect):
         """BigQuery expresses a duration as a function operand, but it is still a span.
@@ -352,8 +358,8 @@ class TestBaselineCells:
         **Preview**. ``IntervalColumn`` names the value and promises no
         arithmetic, which is honest under either spelling.
         """
-        assert dialect.suggest_column_types().table[datetime.timedelta] is IntervalColumn
-        assert dialect.suggest_substitute_types().mapping["interval"].__name__ == "IntegerType"
+        assert dialect.suggest_column_types().table[datetime.timedelta].value is IntervalColumn
+        assert dialect.suggest_substitute_types().mapping["interval"].value.__name__ == "IntegerType"
 
     def test_enum_is_a_string_because_bigquery_has_no_enum_type(self, dialect):
         """No ``ENUM`` in the documented type list; the value is stored as text.
@@ -363,12 +369,12 @@ class TestBaselineCells:
         illegal member -- there is no CHECK constraint -- which
         :class:`TestEnumRejectionIsRecorded` pins.
         """
-        assert dialect.suggest_column_types().table[enum.Enum] is StringColumn
+        assert dialect.suggest_column_types().table[enum.Enum].value is StringColumn
 
     def test_bytearray_shares_the_bytes_answer(self, dialect):
         """``BYTES`` is the one byte-string type; there is no second one."""
         table = dialect.suggest_column_types().table
-        assert table[bytearray] is table[bytes] is BinaryColumn
+        assert table[bytearray].value is table[bytes].value is BinaryColumn
 
     def test_substitute_types_returns_the_definition_dataclass(self, dialect):
         suggestion = dialect.suggest_substitute_types()
@@ -381,7 +387,7 @@ class TestArrayCells:
 
     @pytest.mark.parametrize("entry", [list, tuple, set, frozenset], ids=_ENTRY_IDS[14:18])
     def test_container_entry_is_an_array(self, dialect, entry):
-        assert dialect.suggest_column_types().table[entry] is ArrayColumn
+        assert dialect.suggest_column_types().table[entry].value is ArrayColumn
 
     def test_tuple_carries_no_answer_for_a_heterogeneous_value(self, dialect):
         """议题 A is open and this cell is its subject, not its answer.
@@ -405,7 +411,7 @@ class TestArrayCells:
         capability mechanism that used to state this is gone; the class the
         cell answers carries the two methods, which is the same statement.
         """
-        column_class = dialect.suggest_column_types().table[list]
+        column_class = dialect.suggest_column_types().table[list].value
         assert hasattr(column_class, "array_length")
         assert hasattr(column_class, "unnest")
 
@@ -416,14 +422,14 @@ class TestArrayCells:
         ``set`` and ``frozenset`` answer the array cell at all.
         """
         table = dialect.suggest_column_types().table
-        assert table[set] is table[frozenset] is ArrayColumn
+        assert table[set].value is table[frozenset].value is ArrayColumn
 
 
 class TestDictCell:
     """``dict`` answers JSONColumn, provisionally, and says so in the docstring."""
 
     def test_dict_is_json_column(self, dialect):
-        assert dialect.suggest_column_types().table[dict] is JSONColumn
+        assert dialect.suggest_column_types().table[dict].value is JSONColumn
 
     def test_dict_is_never_refused_on_any_version(self, dialect):
         """The refusal exists for MySQL < 5.7 and MariaDB < 10.2.
@@ -436,7 +442,7 @@ class TestDictCell:
         """
         for version in ((3, 0, 0), (3, 11, 0), (3, 30, 0)):
             table = BigQueryDialect(version=version).suggest_column_types().table
-            assert table[dict] is JSONColumn, version
+            assert table[dict].value is JSONColumn, version
 
     def test_the_provisional_status_is_written_down(self, dialect):
         """The cell must not read as settled: 议题 A is open.

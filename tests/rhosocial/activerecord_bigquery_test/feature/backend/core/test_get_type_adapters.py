@@ -104,7 +104,9 @@ def test_suggest_data_adapters_maps_ipaddress_to_str(backend):
     from rhosocial.activerecord.backend.adapters.network import IPAddress
     from rhosocial.activerecord.backend.impl.bigquery.adapters import BigQueryIPAddressAdapter
 
-    adapter, driver_type = backend.suggest_data_adapters().table[IPAddress]
+    entry = backend.suggest_data_adapters().table[IPAddress]
+    assert entry.value is not None
+    adapter, driver_type = entry.value
 
     assert isinstance(adapter, BigQueryIPAddressAdapter)
     assert driver_type is str
