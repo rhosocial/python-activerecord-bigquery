@@ -41,7 +41,7 @@ __all__ = ["BigQueryDropTableSuggestionMixin"]
 class BigQueryDropTableSuggestionMixin:
     """Render the supplied table reference as a DROP TABLE plan."""
 
-    def suggest_drop_table(self, request) -> DropTableSuggestion:
+    def suggest_drop_table(self, request: DropTableRequest) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a
         # PartitionTableDropRequest: that request carries only the table
         # reference and the requested properties, so the DROP TABLE facts are
