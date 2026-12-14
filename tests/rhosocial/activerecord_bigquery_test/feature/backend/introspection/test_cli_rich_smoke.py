@@ -26,8 +26,11 @@ from rhosocial.activerecord.backend.introspection.types import (
 )
 from support.rich_env import requires_rich
 
-#: A rich table draws its top frame and a horizontal rule in box-drawing glyphs.
-BOX = {"┌", "─"}
+#: A rich table draws a horizontal rule and a corner in box-drawing glyphs.
+#: The corner style is the provider's choice (square or rounded), not the
+#: contract, so either frame is accepted.
+BOX = {"─"}
+CORNERS = {"┌", "╭"}
 
 pytestmark = requires_rich
 
@@ -97,3 +100,4 @@ def test_introspect_renders_a_table(faked_backend, capsys):
     _run(["tables"])
     out = capsys.readouterr().out
     assert BOX <= set(out), "a rich table was expected:\n" + out
+    assert CORNERS & set(out), "a rich table frame was expected:\n" + out
