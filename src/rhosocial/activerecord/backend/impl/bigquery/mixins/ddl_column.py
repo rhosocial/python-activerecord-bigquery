@@ -10,6 +10,7 @@ from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeature
 if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import (
         AddIndex,
+        CollationClause,
         DropIndex,
     )
 
@@ -117,18 +118,15 @@ class BigQueryDDLColumnMixin:
         escaped = self.escape_sql_string(expr.comment)
         return f" OPTIONS(description='{escaped}')", ()
 
-    def format_column_attribute(self, expr: Any) -> Tuple[str, tuple]:
-        """Render a column attribute with BigQuery syntax.
+    def format_collation_clause(self, expr: "CollationClause") -> Tuple[str, tuple]:
+        """Render a column's ``COLLATE <spec>`` as a quoted STRING literal.
 
         BigQuery requires the collation specification to be a quoted STRING
-        literal (``STRING COLLATE 'und:ci'``), not a bare identifier.
+        literal (``STRING COLLATE 'und:ci'``), not a bare identifier. The
+        deriver hands over an expression-layer ``CollationClause``.
         """
-        from rhosocial.activerecord.base import CollationAttribute
-
-        if isinstance(expr, CollationAttribute):
-            escaped = _escape_single_quote(expr.name)
-            return f" COLLATE '{escaped}'", ()
-        return super().format_column_attribute(expr)
+        escaped = _escape_single_quote(expr.name)
+        return f" COLLATE '{escaped}'", ()
 
     def format_add_index_action(self, expr: AddIndex) -> Tuple[str, tuple]:
         """BigQuery has no ALTER TABLE ADD INDEX."""

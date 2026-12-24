@@ -18,11 +18,11 @@ import pytest
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.statements import (
     AutoIncrementClause,
+    CollationClause,
     ColumnDefinition,
     IdentityClause,
 )
 from rhosocial.activerecord.backend.expression.types import IntegerType
-from rhosocial.activerecord.base import CollationAttribute
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 
 
@@ -44,7 +44,7 @@ def _identity(dialect, **options):
 
 def test_collation_is_quoted_string_literal():
     dialect = BigQueryDialect()
-    col = _column(dialect, [CollationAttribute(name="und:ci")])
+    col = _column(dialect, [CollationClause(dialect, "und:ci")])
     assert col.to_sql()[0] == "`id` INT64 COLLATE 'und:ci'"
 
 
