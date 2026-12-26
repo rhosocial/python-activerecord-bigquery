@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/bigquery/expression/statements/row_access_policy.py
+# src/rhosocial/activerecord/backend/impl/bigquery/expression/statements/row_access_policy.py
 """BigQuery ROW ACCESS POLICY DDL expressions.
 
 GoogleSQL syntax (BigQuery Standard SQL DDL reference)::

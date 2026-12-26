@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/bigquery/mixins/search_index.py
+# src/rhosocial/activerecord/backend/impl/bigquery/mixins/search_index.py
 """BigQuery SEARCH INDEX DDL formatters.
 
 BigQuery's index DDL is a separate family from the plain ``CREATE INDEX`` /

@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/bigquery/mixins/snapshot.py
+# src/rhosocial/activerecord/backend/impl/bigquery/mixins/snapshot.py
 """BigQuery SNAPSHOT TABLE DDL formatter.
 
 Evidence (fetched 2026-12-26):

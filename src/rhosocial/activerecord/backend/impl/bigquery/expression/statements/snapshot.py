@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/bigquery/expression/statements/snapshot.py
+# src/rhosocial/activerecord/backend/impl/bigquery/expression/statements/snapshot.py
 """BigQuery SNAPSHOT TABLE DDL expression.
 
 GoogleSQL syntax (BigQuery Standard SQL DDL reference)::

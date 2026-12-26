@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/bigquery/expression/statements/search_index.py
+# src/rhosocial/activerecord/backend/impl/bigquery/expression/statements/search_index.py
 """BigQuery SEARCH INDEX DDL expressions.
 
 GoogleSQL syntax (BigQuery Standard SQL DDL reference)::

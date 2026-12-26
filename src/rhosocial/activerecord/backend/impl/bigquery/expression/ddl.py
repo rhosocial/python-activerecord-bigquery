@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/bigquery/expression/ddl.py
+# src/rhosocial/activerecord/backend/impl/bigquery/expression/ddl.py
 """BigQuery migration-facing DDL surface.
 
 Re-exports base DDL statements/actions and BigQuery-specific DDL statements.

@@ -1,4 +1,4 @@
-﻿# src/rhosocial/activerecord/backend/impl/bigquery/mixins/row_access_policy.py
+# src/rhosocial/activerecord/backend/impl/bigquery/mixins/row_access_policy.py
 """BigQuery ROW ACCESS POLICY DDL formatters.
 
 Evidence (fetched 2026-12-26):
