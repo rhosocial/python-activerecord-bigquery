@@ -13,6 +13,8 @@ or constraints). Use only statements supported by the BigQuery dialect.
 from rhosocial.activerecord.backend.expression.statements.ddl_table import (
     CreateTableStatement,
     DropTableStatement,
+    CreateTableLikeStatement,
+    CreateTableCloneStatement,
 )
 from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
     AlterTableStatement,
@@ -20,6 +22,7 @@ from rhosocial.activerecord.backend.expression.statements.ddl_alter import (
     AlterTableActionType,
     AddColumnAction,
     DropColumnAction,
+    AlterColumnAction,
     RenameColumnAction,
     RenameTableAction,
     ColumnAlterOperation,
@@ -51,12 +54,15 @@ from .query_parts.partition import BigQueryTablePartitionByClause
 __all__ = [
     "CreateTableStatement",
     "DropTableStatement",
+    "CreateTableLikeStatement",
+    "CreateTableCloneStatement",
     "TruncateStatement",
     "AlterTableStatement",
     "AlterTableAction",
     "AlterTableActionType",
     "AddColumnAction",
     "DropColumnAction",
+    "AlterColumnAction",
     "RenameColumnAction",
     "RenameTableAction",
     "ColumnAlterOperation",
