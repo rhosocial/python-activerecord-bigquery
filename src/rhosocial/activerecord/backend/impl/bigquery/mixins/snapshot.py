@@ -6,11 +6,25 @@ https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-la
 """
 from typing import Any, Dict, List, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table
 
 
 class BigQuerySnapshotTableMixin:
     """Formatter for BigQuery CREATE SNAPSHOT TABLE."""
+
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
+    def supports_snapshot(self) -> bool:
+        """BigQuery can create a snapshot of a table."""
+        return True
+
+    def validate_snapshot_gate(self, expr: Any) -> bool:
+        """One check: snapshot tables are expressible. Returns True or raises."""
+        if not self.supports_snapshot():
+            raise UnsupportedFeatureError(self.name, "CREATE SNAPSHOT TABLE")
+        return True
 
     def _format_snapshot_options(self, options: Dict[str, Any]) -> str:
         if not options:
@@ -28,6 +42,7 @@ class BigQuerySnapshotTableMixin:
         return ", ".join(rendered)
 
     def format_bigquery_create_snapshot_table_statement(self, expr) -> Tuple[str, tuple]:
+        self.validate_snapshot_gate(expr)
         if not isinstance(expr.snapshot, Table):
             raise TypeError(
                 f"BigQueryCreateSnapshotTableStatement.snapshot must be a Table, got {type(expr.snapshot).__name__}"

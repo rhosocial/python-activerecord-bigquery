@@ -8,13 +8,28 @@ https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-la
 """
 from typing import Any, Tuple
 
+from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table
 
 
 class BigQueryRowAccessPolicyMixin:
     """Formatters for BigQuery row access policy DDL."""
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
+    def supports_row_access_policy(self) -> bool:
+        """BigQuery has native row access policy statements."""
+        return True
+
+    def validate_row_access_policy_gate(self, expr: Any) -> bool:
+        """One check: row access policies are expressible. Returns True or raises."""
+        if not self.supports_row_access_policy():
+            raise UnsupportedFeatureError(self.name, "ROW ACCESS POLICY")
+        return True
+
     def format_bigquery_create_row_access_policy_statement(self, expr) -> Tuple[str, tuple]:
+        self.validate_row_access_policy_gate(expr)
         if not isinstance(expr.table, Table):
             raise TypeError(
                 f"BigQueryCreateRowAccessPolicyStatement.table must be a Table, got {type(expr.table).__name__}"
@@ -34,6 +49,7 @@ class BigQueryRowAccessPolicyMixin:
         return " ".join(parts), ()
 
     def format_bigquery_drop_row_access_policy_statement(self, expr) -> Tuple[str, tuple]:
+        self.validate_row_access_policy_gate(expr)
         if not isinstance(expr.table, Table):
             raise TypeError(
                 f"BigQueryDropRowAccessPolicyStatement.table must be a Table, got {type(expr.table).__name__}"
@@ -46,6 +62,7 @@ class BigQueryRowAccessPolicyMixin:
         return " ".join(parts), ()
 
     def format_bigquery_drop_all_row_access_policies_statement(self, expr) -> Tuple[str, tuple]:
+        self.validate_row_access_policy_gate(expr)
         if not isinstance(expr.table, Table):
             raise TypeError(
                 f"BigQueryDropAllRowAccessPoliciesStatement.table must be a Table, got {type(expr.table).__name__}"

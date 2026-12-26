@@ -1502,34 +1502,29 @@ class BigQueryConstraintMixin:
         return f"ADD {constraint_sql}", tuple(params)
 
     def format_drop_table_constraint_action(self, expr) -> "Tuple[str, tuple]":
-        """Render ``ALTER TABLE ... DROP CONSTRAINT`` for a named foreign key.
+        """Render ``ALTER TABLE ... DROP CONSTRAINT`` for a named constraint.
 
         BigQuery's only constraint-removal form is
         ``DROP CONSTRAINT [IF EXISTS] constraint_name``.  It reaches only named
         constraints (foreign keys are the only nameable kind), has no
-        ``CASCADE``/``RESTRICT``, and cannot drop by kind.
+        ``CASCADE``/``RESTRICT``, and cannot drop by kind.  This override adds
+        only the ``CASCADE`` refusal; the address itself is decided by core's
+        resolver, which refuses a declaration-only drop naming
+        ``DROP CONSTRAINT by kind`` because this backend's
+        ``supports_drop_constraint_by_kind()`` is False.
 
         Raises:
-            UnsupportedFeatureError: when ``CASCADE`` is requested, or when a
-                declaration-only drop names a non-foreign-key kind.
+            UnsupportedFeatureError: when ``CASCADE`` is requested, or -- via
+                the core resolver -- when a declaration-only drop reaches a
+                dialect that cannot spell drops by kind.
         """
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
-        from rhosocial.activerecord.backend.expression.statements import TableForeignKeyConstraint
 
         if expr.cascade:
             raise UnsupportedFeatureError(
                 self.name,
                 "DROP CONSTRAINT CASCADE",
                 f"{self.name} does not support CASCADE on DROP CONSTRAINT.",
-            )
-        constraint = getattr(expr, "constraint", None)
-        if constraint is not None and not isinstance(constraint.branch, TableForeignKeyConstraint):
-            kind = self._bigquery_kind_sql(constraint.branch)
-            raise UnsupportedFeatureError(
-                self.name,
-                f"DROP {kind} CONSTRAINT",
-                f"{self.name} can drop only named foreign-key constraints; "
-                f"{kind} is not a nameable/droppable BigQuery constraint kind.",
             )
         return super().format_drop_table_constraint_action(expr)
 

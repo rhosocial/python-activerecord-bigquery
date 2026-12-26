@@ -20,6 +20,19 @@ from ..expression.statements.search_index import BigQuerySearchIndexColumn
 class BigQuerySearchIndexMixin:
     """Formatters for BigQuery SEARCH INDEX DDL."""
 
+    #: The group's master gate is the probe whose name spells the group.
+    __capability_gate__ = True
+
+    def supports_search_index(self) -> bool:
+        """BigQuery has native SEARCH INDEX statements."""
+        return True
+
+    def validate_search_index_gate(self, expr: Any) -> bool:
+        """One check: search indexes are expressible. Returns True or raises."""
+        if not self.supports_search_index():
+            raise UnsupportedFeatureError(self.name, "SEARCH INDEX")
+        return True
+
     def _format_search_index_options(self, options: Dict[str, Any]) -> str:
         if not options:
             return ""
@@ -51,6 +64,7 @@ class BigQuerySearchIndexMixin:
 
 
     def format_bigquery_create_search_index_statement(self, expr) -> Tuple[str, tuple]:
+        self.validate_search_index_gate(expr)
         if not isinstance(expr.index, Index):
             raise TypeError(
                 f"BigQueryCreateSearchIndexStatement.index must be an Index, got {type(expr.index).__name__}"
@@ -82,6 +96,7 @@ class BigQuerySearchIndexMixin:
         return " ".join(parts), ()
 
     def format_bigquery_drop_search_index_statement(self, expr) -> Tuple[str, tuple]:
+        self.validate_search_index_gate(expr)
         if not isinstance(expr.index, Index):
             raise TypeError(
                 f"BigQueryDropSearchIndexStatement.index must be an Index, got {type(expr.index).__name__}"
