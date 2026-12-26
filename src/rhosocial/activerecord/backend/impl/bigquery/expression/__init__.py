@@ -99,3 +99,6 @@ for _module_info in _pkgutil.walk_packages(
         ):
             _value.KIND_RESERVED = ("BigQuery",)
 del _module_info, _module, _value, _importlib, _pkgutil, _BaseExpression, _BIGQUERY_OWNED_NAMES
+
+from . import ddl  # migration-facing DDL surface
+
