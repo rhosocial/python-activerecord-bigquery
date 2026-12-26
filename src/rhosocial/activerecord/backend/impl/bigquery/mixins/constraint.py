@@ -1462,5 +1462,76 @@ class BigQueryConstraintMixin:
         self._require_bigquery_enforcement(expr)
         return super().format_table_constraint(expr)
 
+    def format_add_table_constraint_action(self, expr) -> "Tuple[str, tuple]":
+        """Render ``ALTER TABLE ... ADD`` for the one kind BigQuery can add.
+
+        BigQuery's only ADD-CONSTRAINT form is
+        ``ADD [CONSTRAINT [IF NOT EXISTS] constraint_name] FOREIGN KEY (...)
+        REFERENCES ... (...) NOT ENFORCED``.  It cannot add a primary key,
+        CHECK, or UNIQUE.  The ``NOT ENFORCED`` token is mandatory in the
+        grammar, so a foreign key declared without ``not_enforced=True`` is
+        refused rather than rendered as invalid SQL.
+
+        Raises:
+            UnsupportedFeatureError: when the constraint is not a foreign key,
+                or when ``NOT ENFORCED`` is missing.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+        from rhosocial.activerecord.backend.expression.statements import TableForeignKeyConstraint
+
+        self.validate_add_constraint(expr)
+        constraint = expr.constraint
+        if not isinstance(constraint.branch, TableForeignKeyConstraint):
+            kind = self._bigquery_kind_sql(constraint.branch)
+            raise UnsupportedFeatureError(
+                self.name,
+                f"ADD {kind} CONSTRAINT",
+                f"{self.name} can add only a FOREIGN KEY constraint via ALTER TABLE; "
+                f"{kind} is not supported by BigQuery's ADD CONSTRAINT grammar.",
+            )
+        if not constraint.not_enforced:
+            raise UnsupportedFeatureError(
+                self.name,
+                "ADD FOREIGN KEY CONSTRAINT without NOT ENFORCED",
+                f"{self.name} requires NOT ENFORCED on an added foreign key; "
+                "BigQuery's grammar has no enforced foreign-key spelling.",
+            )
+        constraint_sql, params = self.format_table_constraint(constraint)
+        if not constraint_sql:
+            return "ADD UNKNOWN CONSTRAINT", ()
+        return f"ADD {constraint_sql}", tuple(params)
+
+    def format_drop_table_constraint_action(self, expr) -> "Tuple[str, tuple]":
+        """Render ``ALTER TABLE ... DROP CONSTRAINT`` for a named foreign key.
+
+        BigQuery's only constraint-removal form is
+        ``DROP CONSTRAINT [IF EXISTS] constraint_name``.  It reaches only named
+        constraints (foreign keys are the only nameable kind), has no
+        ``CASCADE``/``RESTRICT``, and cannot drop by kind.
+
+        Raises:
+            UnsupportedFeatureError: when ``CASCADE`` is requested, or when a
+                declaration-only drop names a non-foreign-key kind.
+        """
+        from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+        from rhosocial.activerecord.backend.expression.statements import TableForeignKeyConstraint
+
+        if expr.cascade:
+            raise UnsupportedFeatureError(
+                self.name,
+                "DROP CONSTRAINT CASCADE",
+                f"{self.name} does not support CASCADE on DROP CONSTRAINT.",
+            )
+        constraint = getattr(expr, "constraint", None)
+        if constraint is not None and not isinstance(constraint.branch, TableForeignKeyConstraint):
+            kind = self._bigquery_kind_sql(constraint.branch)
+            raise UnsupportedFeatureError(
+                self.name,
+                f"DROP {kind} CONSTRAINT",
+                f"{self.name} can drop only named foreign-key constraints; "
+                f"{kind} is not a nameable/droppable BigQuery constraint kind.",
+            )
+        return super().format_drop_table_constraint_action(expr)
+
 
 __all__ = ["BigQueryConstraintMixin", "OFFICIAL_GRAMMAR_URL"]

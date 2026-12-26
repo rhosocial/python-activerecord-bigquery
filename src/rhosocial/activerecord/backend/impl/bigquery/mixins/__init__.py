@@ -36,6 +36,9 @@ from .introspection import BigQueryIntrospectionMixin
 from .json import BigQueryJSONOperationsMixin
 from .literal import BigQueryLiteralValueMixin
 from .materialized_view import BigQueryMaterializedViewMixin
+from .row_access_policy import BigQueryRowAccessPolicyMixin
+from .search_index import BigQuerySearchIndexMixin
+from .snapshot import BigQuerySnapshotTableMixin
 from .merge import BigQueryMergeMixin
 from .namespace import BigQueryNamespaceMixin
 from .object_identifier import BigQueryIdentifierMixin
@@ -107,6 +110,9 @@ __all__ = [
     "BigQueryIdentifierMixin",
     "BigQueryIndexMixin",
     "BigQueryMaterializedViewMixin",
+    "BigQueryRowAccessPolicyMixin",
+    "BigQuerySearchIndexMixin",
+    "BigQuerySnapshotTableMixin",
     "BigQueryTableOptionsMixin",
     "BigQueryTransactionMixin",
     "BigQueryTrimMixin",

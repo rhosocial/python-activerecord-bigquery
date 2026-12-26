@@ -103,6 +103,9 @@ from .mixins import (
     BigQueryIdentifierMixin,
     BigQueryIndexMixin,  # Before SQLDialectBase: overrides core's plain-index answers
     BigQueryMaterializedViewMixin,
+    BigQueryRowAccessPolicyMixin,
+    BigQuerySearchIndexMixin,
+    BigQuerySnapshotTableMixin,
     BigQueryTableOptionsMixin,
     # Introspection: the capability probes and the format_* entries that
     # render the BigQuery introspection statements. It subclasses core's
@@ -239,6 +242,11 @@ class BigQueryDialect(
     # SQLDialectBase so core's IndexMixin answers cannot win.
     BigQueryIndexMixin,
     BigQueryMaterializedViewMixin,  # Before ViewMixin to override materialized view DDL
+    # SEARCH INDEX / ROW ACCESS POLICY / SNAPSHOT TABLE: BQ-specific DDL
+    # families with dedicated statement shapes and formatters.
+    BigQuerySearchIndexMixin,
+    BigQueryRowAccessPolicyMixin,
+    BigQuerySnapshotTableMixin,
     # Table options: ALTER TABLE SET OPTIONS / UNSET OPTIONS. The mixin owns
     # the option catalogue and every value/capability refusal; it declares no
     # formatter name core also declares, so it only has to precede the base.

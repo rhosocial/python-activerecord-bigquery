@@ -49,6 +49,17 @@ from .statements.materialized_view import (
     BigQueryAlterMaterializedViewSetOptionsStatement,
     BigQueryCreateMaterializedViewReplicaStatement,
 )
+from .statements.search_index import (
+    BigQueryCreateSearchIndexStatement,
+    BigQueryDropSearchIndexStatement,
+    BigQuerySearchIndexColumn,
+)
+from .statements.row_access_policy import (
+    BigQueryCreateRowAccessPolicyStatement,
+    BigQueryDropRowAccessPolicyStatement,
+    BigQueryDropAllRowAccessPoliciesStatement,
+)
+from .statements.snapshot import BigQueryCreateSnapshotTableStatement
 from .query_parts.partition import BigQueryTablePartitionByClause
 
 __all__ = [
@@ -78,5 +89,12 @@ __all__ = [
     "BigQueryDropMaterializedViewStatement",
     "BigQueryAlterMaterializedViewSetOptionsStatement",
     "BigQueryCreateMaterializedViewReplicaStatement",
+    "BigQueryCreateSearchIndexStatement",
+    "BigQueryDropSearchIndexStatement",
+    "BigQuerySearchIndexColumn",
+    "BigQueryCreateRowAccessPolicyStatement",
+    "BigQueryDropRowAccessPolicyStatement",
+    "BigQueryDropAllRowAccessPoliciesStatement",
+    "BigQueryCreateSnapshotTableStatement",
     "BigQueryTablePartitionByClause",
 ]

@@ -3,10 +3,10 @@
 
 BigQuery has no plain ``CREATE INDEX`` / ``DROP INDEX`` statement.  Its index
 DDL is the separate ``CREATE SEARCH INDEX`` / ``DROP SEARCH INDEX`` /
-``ALTER SEARCH INDEX`` family (plus the preview AI INDEX family), which core's
-index expressions do not model.  These tests pin every index probe the dialect
-exposes, and assert that the plain-index formatters refuse by name instead of
-emitting SQL the service would reject.
+``ALTER SEARCH INDEX`` family (plus the preview AI INDEX family).  Core's
+plain index expressions do not model that family, so the plain-index formatters
+refuse by name.  This backend additionally models CREATE/DROP SEARCH INDEX as
+BigQuery-specific statement shapes.
 
 Evidence (fetched 2026-11-25):
 https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#create_search_index_statement
@@ -221,14 +221,14 @@ def test_inline_create_table_index_is_refused(dialect):
     assert "inline index" in str(caught.value)
 
 
-def test_search_index_family_is_recorded_as_unmodelled(dialect):
-    """No SEARCH INDEX / AI INDEX formatter is invented on this dialect."""
+def test_search_index_family_is_partially_modelled(dialect):
+    """CREATE/DROP SEARCH INDEX are modelled; ALTER/AI INDEX are not."""
+    assert hasattr(dialect, "format_bigquery_create_search_index_statement")
+    assert hasattr(dialect, "format_bigquery_drop_search_index_statement")
     for method in (
-        "format_create_search_index_statement",
-        "format_drop_search_index_statement",
-        "format_alter_search_index_statement",
-        "format_create_ai_index_statement",
-        "format_drop_ai_index_statement",
+        "format_bigquery_alter_search_index_statement",
+        "format_bigquery_create_ai_index_statement",
+        "format_bigquery_drop_ai_index_statement",
     ):
         assert not hasattr(dialect, method), f"{method} must not exist"
     doc = inspect.getdoc(inspect.getmodule(BigQueryIndexMixin)) or ""

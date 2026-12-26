@@ -19,11 +19,11 @@ None of those statements is modelled by core's ``CreateIndexStatement``,
 ``DropIndexStatement`` or ``IndexDefinition``: those classes spell the plain
 index form, and their grammar has no ``ON``-table search-index shape, no
 ``ALL COLUMNS`` / ``WITH COLUMN OPTIONS`` clause, and no ``REBUILD`` action.
-This module therefore invents no SEARCH INDEX or AI INDEX support.  Every
-plain-index probe answers ``False`` and both statement formatters refuse by
-name rather than emit SQL the service rejects.  A caller that needs a search
-index or an AI index must issue raw SQL until a dedicated expression node
-exists for that family.
+This module therefore answers the plain-index probes as ``False`` and both
+plain-index statement formatters refuse by name rather than emit SQL the
+service rejects.  Dedicated BigQuery SEARCH INDEX CREATE/DROP statements are
+modelled separately (see ``mixins.search_index`` / expression statements);
+ALTER SEARCH INDEX and the preview AI INDEX family remain unmodelled.
 
 References (fetched 2026-11-25):
 https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#create_search_index_statement

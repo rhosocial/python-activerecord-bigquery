@@ -14,8 +14,15 @@ _EXPORTS = {
     "BigQueryAlterTableSetOptionsStatement": "table_options",
     "BigQueryCreateMaterializedViewReplicaStatement": "materialized_view",
     "BigQueryCreateMaterializedViewStatement": "materialized_view",
+    "BigQueryCreateSearchIndexStatement": "search_index",
     "BigQueryCreateTableStatement": "partition",
+    "BigQueryCreateRowAccessPolicyStatement": "row_access_policy",
+    "BigQueryCreateSnapshotTableStatement": "snapshot",
+    "BigQueryDropAllRowAccessPoliciesStatement": "row_access_policy",
     "BigQueryDropMaterializedViewStatement": "materialized_view",
+    "BigQueryDropRowAccessPolicyStatement": "row_access_policy",
+    "BigQueryDropSearchIndexStatement": "search_index",
+    "BigQuerySearchIndexColumn": "search_index",
 }
 __all__ = tuple(_EXPORTS)
 
