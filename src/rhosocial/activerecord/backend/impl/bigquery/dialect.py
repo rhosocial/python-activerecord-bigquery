@@ -128,6 +128,7 @@ from .suggestion import (
     BigQueryDMLReturningSuggestionMixin,
     BigQueryGeneratedKeySuggestionMixin,
     BigQueryIndexSuggestionMixin,
+    BigQueryUpsertSuggestionMixin,
 )
 
 
@@ -150,6 +151,9 @@ class BigQueryDialect(
     # intercepts no __init__; AUTO_INCREMENT / SERIAL / SEQUENCE are refused
     # with the mechanisms this dialect does offer, never substituted.
     BigQueryGeneratedKeySuggestionMixin,
+    # The INSERT-conflict policy: GoogleSQL has no ON CONFLICT clause, so the
+    # upsert intent is refused and routed to a separate MERGE statement.
+    BigQueryUpsertSuggestionMixin,
     # Partition lifecycle: BigQuery has no partition-level DDL, so only build
     # and table_drop carry a real mechanism; the rest answer explicit False.
     BigQueryPartitionBuildSuggestionMixin,

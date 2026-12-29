@@ -40,6 +40,7 @@ from .specific_data_adapter_suggestion import BigQuerySpecificDataAdapterSuggest
 from .specific_data_type_suggestion import BigQuerySpecificDataTypeSuggestionMixin
 from .substitute_type_suggestion import BigQuerySubstituteTypeSuggestionMixin
 from .table_reshape_suggestion import BigQueryTableReshapeSuggestionMixin
+from .upsert_suggestion import BigQueryUpsertSuggestionMixin
 
 __all__ = [
     "BigQueryBatchLimitsSuggestionMixin",
@@ -71,4 +72,5 @@ __all__ = [
     "BigQueryDropTableSuggestionMixin",
     "BigQueryAlterTableSuggestionMixin",
     "BigQueryTableReshapeSuggestionMixin",
+    "BigQueryUpsertSuggestionMixin",
 ]
