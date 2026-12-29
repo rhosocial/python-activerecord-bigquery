@@ -18,5 +18,21 @@ class BigQueryUpsertMixin:
     def supports_upsert(self) -> bool:
         return True
 
+    def supports_on_conflict_clause(self) -> bool:
+        """False: GoogleSQL has no ON CONFLICT clause; upsert is MERGE."""
+        return False
+
+    def supports_on_conflict_target(self) -> bool:
+        return False
+
+    def supports_on_conflict_do_nothing(self) -> bool:
+        return False
+
+    def supports_on_conflict_do_update(self) -> bool:
+        return False
+
+    def supports_on_conflict_update_where(self) -> bool:
+        return False
+
 
 __all__ = ["BigQueryUpsertMixin"]

@@ -38,6 +38,16 @@ def dialect():
     return BigQueryDialect()
 
 
+def test_upsert_is_merge_not_a_conflict_clause(dialect):
+    """GoogleSQL expresses upsert as MERGE, not as an INSERT conflict clause."""
+    assert dialect.supports_upsert() is True
+    assert dialect.supports_on_conflict_clause() is False
+    assert dialect.supports_on_conflict_target() is False
+    assert dialect.supports_on_conflict_do_nothing() is False
+    assert dialect.supports_on_conflict_do_update() is False
+    assert dialect.supports_on_conflict_update_where() is False
+
+
 def test_generated_column_capabilities(dialect):
     assert dialect.supports_generated_columns() is True
     assert dialect.supports_stored_generated_columns() is True
