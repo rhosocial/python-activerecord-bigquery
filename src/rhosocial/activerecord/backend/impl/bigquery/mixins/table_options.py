@@ -4,13 +4,13 @@
 This mixin owns every decision the option statement makes: which option names
 exist, which value shapes each accepts, which capability answer reaches a
 caller, and which requests are refused. The node in ``..expression.statements.table_options``
-only collects parameters, so nothing here has to discover a half-built SQL
+only collects parameters, so nothing here has to discover a half-constructed SQL
 fragment or a value that was silently quoted somewhere else.
 
 The official reference has no ``ALTER TABLE ... UNSET OPTIONS`` production;
 clearing is ``SET OPTIONS(option_name = NULL)``. No UNSET node, formatter or
 probe is modelled, and none may be added from task briefs or third-party
-summaries: SQL the server may reject is never rendered and an unverified
+summaries: SQL the server may reject is never formatted and an unverified
 capability is never advertised.
 
 Reference (fetched 2026-11-25):
@@ -76,7 +76,7 @@ class BigQueryTableOptionsMixin:
 
         Raises:
             TypeError: ``expr.table`` is not a Table. A different object would
-                render as a well-formed statement about the wrong kind of thing.
+                format as a well-formed statement about the wrong kind of thing.
             UnsupportedFeatureError: the dialect declines table options.
             ValueError: an option name or value is outside the documented
                 vocabulary, or the options are not a sequence of pairs.
@@ -107,9 +107,9 @@ class BigQueryTableOptionsMixin:
         return name_sql
 
     def _table_option_assignments(self, options: Any) -> List[str]:
-        """Validate every option and render it as ``name = literal``.
+        """Validate every option and format it as ``name = literal``.
 
-        A ``None`` value renders as ``NULL``, which the reference documents as
+        A ``None`` value formats as ``NULL``, which the reference documents as
         the way to clear an option. Everything else must be a JSON scalar or
         one of the two documented compound shapes; an expression node, a dict
         or an arbitrary nested container is refused rather than stringified.
@@ -150,7 +150,7 @@ class BigQueryTableOptionsMixin:
         return assignments
 
     def _table_option_value(self, option: BigQueryTableOption, value: Any, position: int) -> str:
-        """Render one documented value shape as an inline literal."""
+        """Format one documented value shape as an inline literal."""
         if value is None:
             return "NULL"
         kind = option.value_kind

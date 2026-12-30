@@ -11,7 +11,7 @@ generated-value suggestion reports. The documented Preview identity clause
 named mechanism is refused by name with the mechanisms this dialect does offer,
 never silently replaced.
 
-``default_type`` is a fact to inspect, never to render: this module only stores
+``default_type`` is a fact to inspect, never to format: this module only stores
 it on a valued answer and never calls ``to_sql()`` on it.
 """
 

@@ -12,7 +12,7 @@ domain.
 class BigQueryTruncateMixin:
     """BigQuery's TRUNCATE answers."""
 
-    #: No group-level gate of its own: the TRUNCATE renderer and its gate
+    #: No group-level gate of its own: the TRUNCATE formatter and its gate
     #: validator live in the shared ``truncate`` group, whose check reads this
     #: answer and the keyword answer below.
     __capability_gate__ = False

@@ -18,8 +18,8 @@ class BigQueryTableOptionsSupport(Protocol):
         ALTER TABLE [ IF EXISTS ] table_name SET OPTIONS ( table_set_options_list )
 
     ``table_name`` is a core ``Table`` object -- dataset in ``schema_name`` and
-    project in ``catalog_name`` -- so the statement renders its target through
-    the shared qualified-name renderer. There is no ``UNSET OPTIONS`` statement
+    project in ``catalog_name`` -- so the statement formats its target through
+    the shared qualified-name formatter. There is no ``UNSET OPTIONS`` statement
     in the official reference; clearing is ``SET OPTIONS(option_name = NULL)``.
     """
 

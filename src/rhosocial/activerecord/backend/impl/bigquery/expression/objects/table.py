@@ -64,5 +64,5 @@ class BigQueryPartitionDecoratedTable(Table):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders the decorated name."""
+        """The dialect formatting method that formats the decorated name."""
         return "format_bigquery_partition_decorated_table"

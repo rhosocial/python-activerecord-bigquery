@@ -11,7 +11,7 @@ that named no domain.
 class BigQueryAdvancedGroupingMixin:
     """BigQuery's advanced-grouping answer."""
 
-    #: No group-level gate of its own: the renderer and the per-operation
+    #: No group-level gate of its own: the formatter and the per-operation
     #: probes belong to the shared ``generic:advanced_grouping`` group, and this
     #: class only restates BigQuery's total answer.
     __capability_gate__ = False

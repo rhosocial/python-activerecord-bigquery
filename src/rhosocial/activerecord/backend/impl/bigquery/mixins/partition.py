@@ -15,7 +15,7 @@ refuse by name.  BigQuery's partitioning is expressed through
 (``DATE`` / ``TIMESTAMP_TRUNC`` / ``DATETIME_TRUNC``) and integer range
 partitioning (``RANGE_BUCKET(col, GENERATE_ARRAY(start, end, step))``).  Those
 spellings belong to :class:`BigQueryTablePartitionByClause`, which this mixin
-renders; they are not the generic clause's operator-key grammar.
+formats; they are not the generic clause's operator-key grammar.
 """
 
 from typing import Tuple, TYPE_CHECKING
@@ -208,7 +208,7 @@ class BigQueryPartitionMixin(PartitionMixin):
     Inherits core's ``PartitionMixin`` so the ``PartitionSupport`` protocol is
     complete: without that base the dialect raised ``AttributeError`` for
     ``supports_table_partitioning`` and ``partition_capability`` even though
-    it already rendered ``PARTITION BY``.
+    it already formatted ``PARTITION BY``.
     """
 
     #: No group-level master gate: the kind probes and the lifecycle
@@ -222,7 +222,7 @@ class BigQueryPartitionMixin(PartitionMixin):
         ``[ PARTITION BY partition_expression ]``, and a partition is
         addressable by name through the table decorator
         ``table_name$partition_id`` (``table$YYYYMMDD`` is the daily form this
-        backend's decorator node renders).  Both mechanisms are already
+        backend's decorator node formats).  Both mechanisms are already
         modelled.
 
         ``partition_capability()`` therefore derives ``NATIVE``; BigQuery does
@@ -240,7 +240,7 @@ class BigQueryPartitionMixin(PartitionMixin):
 
         ``True``: ``CREATE TABLE ... PARTITION BY partition_expression`` is
         the documented grammar, and the proprietary clause formatter
-        (:class:`BigQueryTablePartitionByClause`) already renders it.
+        (:class:`BigQueryTablePartitionByClause`) already formats it.
 
         Reference (fetched 2026-11-25):
         https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#create_table_statement
@@ -265,10 +265,10 @@ class BigQueryPartitionMixin(PartitionMixin):
 
         ``False``.  BigQuery *does* support integer range partitioning, but it
         is spelled ``PARTITION BY RANGE_BUCKET(column,
-        GENERATE_ARRAY(start, end, step))`` and is rendered by
+        GENERATE_ARRAY(start, end, step))`` and is formatted by
         :class:`BigQueryTablePartitionByClause`.  Core's generic RANGE clause
         spells ``PARTITION BY RANGE (<keys>)``, which GoogleSQL does not
-        accept, so this gate must refuse it rather than render it.  The
+        accept, so this gate must refuse it rather than format it.  The
         inherited ``format_partition_clause`` raises by name.
 
         References (fetched 2026-11-25):
@@ -420,7 +420,7 @@ class BigQueryPartitionMixin(PartitionMixin):
     def format_bigquery_table_partition_by_clause(
         self, expr: "BigQueryTablePartitionByClause"
     ) -> Tuple[str, tuple]:
-        """Render ``PARTITION BY ...`` and/or ``CLUSTER BY ...``.
+        """Format ``PARTITION BY ...`` and/or ``CLUSTER BY ...``.
 
         Args:
             expr: the clause carrying a partitioning expression and optional
@@ -492,13 +492,13 @@ class BigQueryPartitionMixin(PartitionMixin):
     def format_bigquery_partition_decorated_table(
         self, expr: "BigQueryPartitionDecoratedTable"
     ) -> Tuple[str, tuple]:
-        """Render a table name with a BigQuery partition decorator.
+        """Format a table name with a BigQuery partition decorator.
 
         GoogleSQL addresses a partition by appending ``$<decorator>``.  The
         verified forms are hourly ``YYYYMMDDHH``, daily ``YYYYMMDD``, monthly
         ``YYYYMM``, yearly ``YYYY``, an integer ``range_start``, and the
         sentinels ``__NULL__`` / ``__UNPARTITIONED__``.  The base name is
-        rendered by this dialect's standard table formatter; the decorator is
+        formatted by this dialect's standard table formatter; the decorator is
         validated here.
 
         Only syntax is checked.  Whether a numeral is a date decorator or an
@@ -523,7 +523,7 @@ class BigQueryPartitionMixin(PartitionMixin):
     def format_bigquery_create_table_statement(
         self, expr: "BigQueryCreateTableStatement"
     ) -> Tuple[str, tuple]:
-        """Render core's ``CREATE TABLE`` and append BigQuery's partition clause.
+        """Format core's ``CREATE TABLE`` and append BigQuery's partition clause.
 
         Args:
             expr: the BigQuery create-table statement carrying an optional
@@ -534,7 +534,7 @@ class BigQueryPartitionMixin(PartitionMixin):
         """
         # ``self`` rather than ``super()`` so the dialect's header guard
         # (OR REPLACE cannot accompany IF NOT EXISTS) runs before core's
-        # renderer; ``self.format_create_table_statement`` resolves through
+        # formatter; ``self.format_create_table_statement`` resolves through
         # BigQueryTableMixin (``mixins/ddl_table.py``) and then to core's
         # implementation.
         sql, params = self.format_create_table_statement(expr)

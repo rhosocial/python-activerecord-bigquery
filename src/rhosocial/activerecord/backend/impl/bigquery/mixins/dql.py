@@ -2,7 +2,7 @@
 """BigQuery's query-shaping domain.
 
 What is left after the dialect refactor split the domains out of this module:
-the column reference renderer, the namespace-qualification answer it consults,
+the column reference formatter, the namespace-qualification answer it consults,
 and the two ordering probes. The set-operation formatter moved to
 ``set_operation.py``, the two datetime-difference formatters to ``datetime.py``
 and the LIKE predicate to ``predicate.py`` -- each had been resolving to
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 class BigQueryDQLMixin:
-    """BigQuery query-shaping answers and the column renderer."""
+    """BigQuery query-shaping answers and the column formatter."""
 
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
@@ -40,7 +40,7 @@ class BigQueryDQLMixin:
         ``project.dataset.table.column`` path when a query reaches across
         datasets -- and the namespace belongs to the relation named in the
         FROM clause. A namespace on the column alone is therefore not
-        something this dialect renders.
+        something this dialect formats.
 
         Declared rather than assumed, because the distinction is what makes
         the error in :meth:`format_column` possible: leaving the namespace out
@@ -52,7 +52,7 @@ class BigQueryDQLMixin:
         """Format a column reference, which BigQuery qualifies by table only.
 
         Args:
-            expr: The column being rendered.
+            expr: The column being formatted.
 
         Returns:
             Tuple of (SQL string, empty params tuple).
@@ -60,7 +60,7 @@ class BigQueryDQLMixin:
         Raises:
             UnsupportedFeatureError: the column carries a dataset but no table.
                 There is then no relation for the namespace to qualify, and the
-                only two honest outcomes are to render it or to refuse it.
+                only two honest outcomes are to format it or to refuse it.
                 Emitting a bare ``column`` would silently read a different
                 table than the caller named.
         """

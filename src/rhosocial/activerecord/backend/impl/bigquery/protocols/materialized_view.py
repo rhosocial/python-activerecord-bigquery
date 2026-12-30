@@ -39,11 +39,11 @@ class BigQueryMaterializedViewSupport(Protocol):
     Every ``mv_name`` above is a
     :class:`~rhosocial.activerecord.backend.expression.objects.MaterializedView`
     -- dataset and, optionally, project in the object's fixed slots -- so all
-    four statements render their target through the shared qualified-name
-    renderer.
+    four statements format their target through the shared qualified-name
+    formatter.
 
     One entry per kind, ``format_<kind>`` (§2, §3): the two core statements
-    this dialect renders, and the four kinds this backend defines. The core
+    this dialect formats, and the four kinds this backend defines. The core
     ``CreateMaterializedViewStatement`` / ``DropMaterializedViewStatement``
     keep core's entry names; the BigQuery-named kinds carry the backend name at
     the head of theirs, exactly as their kinds do.

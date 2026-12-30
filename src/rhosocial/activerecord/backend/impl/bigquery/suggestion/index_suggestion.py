@@ -9,7 +9,7 @@ the preview ``CREATE VECTOR INDEX`` / ``CREATE AI INDEX``. The names below are
 those families -- normalised, engine-open identifiers -- so a caller asking
 "which index kinds does this dialect offer" gets the real answer, while the
 ``USING_CLAUSE`` property is reported as not honoured: no ``USING`` clause can
-be rendered for any of them.
+be formatted for any of them.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions.index_type import (

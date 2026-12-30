@@ -24,7 +24,7 @@ class BigQuerySubstituteTypeSuggestionMixin:
         """Core types BigQuery stores some other way.
 
         BigQuery's type list is closed, documented and short, so most core
-        concepts map onto one BigQuery type by name and are rendered by
+        concepts map onto one BigQuery type by name and are formatted by
         ``mixins/data_type.py``. These are the ones it does not have at all,
         named here so that a caller who declares one learns what this backend
         stores instead of being told only that the type is unsupported.
@@ -36,7 +36,7 @@ class BigQuerySubstituteTypeSuggestionMixin:
             width — a ``BYTES(16)`` column holds at most 16 bytes and is
             neither blank-padded nor required to fill them. So a
             fixed-width column's padding behaviour does not exist here, which is
-            why the fixed-length concept cannot be rendered at all, and why a
+            why the fixed-length concept cannot be formatted at all, and why a
             declared length is not carried into either suggestion: an upper
             bound on a variable-length column is a property of the column, not
             of the type it was declared with. Both resolve to the unbounded
@@ -67,13 +67,13 @@ class BigQuerySubstituteTypeSuggestionMixin:
             with no schema validation and no XPath support beyond functions that
             parse the text on demand — which is exactly what unbounded text
             describes, so this is an accurate account of the storage rather than
-            a compromise. BigQuery's ``JSON`` *is* a real type and is rendered
+            a compromise. BigQuery's ``JSON`` *is* a real type and is formatted
             by the data-type module, not suggested; XML stays a separate
             concept from it because the operations and the standard behind
             them differ.
 
-        Types rendered there are deliberately absent: they already have a
-        rendering path here, so there is nothing to suggest (suggested and
+        Types formatted there are deliberately absent: they already have a
+        formatting path here, so there is nothing to suggest (suggested and
         supported keys are disjoint by contract).
         """
         # Imported lazily: the type classes live in core's expression layer and

@@ -729,7 +729,7 @@ class TestKnownRenderPathGapsAreRecordedNotPinned:
             "Still gaps a switch cannot close",
             "``NOT ENFORCED`` is mandatory, and it is only emitted on request",
             "The explicit ``NULL`` column modifier is unguarded",
-            "``ADD CONSTRAINT`` renders the wrong shape for a foreign key",
+            "``ADD CONSTRAINT`` formats the wrong shape for a foreign key",
         ):
             assert gap in MODULE_DOC, f"the module docstring must record: {gap!r}"
 
@@ -756,7 +756,7 @@ class TestClauseOrderIsRecordedOnTheRenderPath:
         from rhosocial.activerecord.backend.impl.bigquery.mixins import ddl_column as ddl_module
 
         source = inspect.getsource(ddl_module)
-        assert "CLAUSE ORDER ON THE COLUMN RENDER PATH" in source, (
+        assert "CLAUSE ORDER ON THE COLUMN FORMAT PATH" in source, (
             "mixins/ddl_column.py is this backend's column render path; the fixed "
             "column_schema ordering must be a comment there, where someone "
             "changing the render order will read it."

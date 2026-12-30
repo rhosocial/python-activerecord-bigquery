@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/suggestion/_common.py
-"""Shared value builders for BigQuery's partition and ALTER suggestion mixins.
+"""Shared value creators for BigQuery's partition and ALTER suggestion mixins.
 
 The ``suggest_partition_*`` and ``suggest_alter_*`` mixins are split
 one-per-operation, but each family answers with the same small set of shapes: a
@@ -57,7 +57,7 @@ def _valued(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build one operation's satisfied, valued answer."""
+    """Create one operation's satisfied, valued answer."""
     report_reasons = {
         name: "BigQuery cannot honour this property for the requested operation"
         for name in request.requested
@@ -77,7 +77,7 @@ def _no_action(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build a satisfied answer for which no statement is necessary."""
+    """Create a satisfied answer for which no statement is necessary."""
     report_reasons = {
         name: "BigQuery cannot honour this property for the requested operation"
         for name in request.requested
@@ -97,7 +97,7 @@ def _refused(
     honoured: Any = (),
     reasons: Any = None,
 ) -> Any:
-    """Build an absent refusal whose alternatives are partition operations.
+    """Create an absent refusal whose alternatives are partition operations.
 
     Omitting ``alternatives`` means "ask for this operation again with the
     missing or corrected input". A mixin passes an explicit tuple when
@@ -136,7 +136,7 @@ def _alter_absent(
     requires_data: bool = False,
     rebuild: Any = None,
 ) -> Any:
-    """Build a satisfied ALTER answer for which no statement is necessary."""
+    """Create a satisfied ALTER answer for which no statement is necessary."""
     return suggestion_class(
         status=SuggestionAnswerStatus.SATISFIED,
         state=SuggestionValueState.ABSENT,
@@ -157,7 +157,7 @@ def _alter_refused(
     requires_data: bool = False,
     rebuild: Any = None,
 ) -> Any:
-    """Build an absent ALTER refusal that names a typed route and a reason.
+    """Create an absent ALTER refusal that names a typed route and a reason.
 
     With neither an alternative operation nor a fallback supplied, the
     refusal points at ``MIGRATION``: the caller has to take the change out of
@@ -187,7 +187,7 @@ def _alter_valued(
     requires_data: bool = False,
     rebuild: Any = None,
 ) -> Any:
-    """Build one operation's satisfied, valued ALTER answer.
+    """Create one operation's satisfied, valued ALTER answer.
 
     ``failure_policy`` and the advisories follow the dialect's own
     transactional-DDL promise: a job-based chain still runs, it only cannot

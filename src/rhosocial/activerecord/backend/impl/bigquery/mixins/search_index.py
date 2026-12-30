@@ -2,7 +2,7 @@
 """BigQuery SEARCH INDEX DDL formatters.
 
 BigQuery's index DDL is a separate family from the plain ``CREATE INDEX`` /
-``DROP INDEX`` grammar.  This mixin renders the SEARCH INDEX statements
+``DROP INDEX`` grammar.  This mixin formats the SEARCH INDEX statements
 modelled by :mod:`..expression.statements.search_index`.
 
 Evidence (fetched 2026-12-26):

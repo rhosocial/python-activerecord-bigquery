@@ -5,7 +5,7 @@ The module leaf carries the ``object_`` prefix because what it holds is a *name*
 formatter, not a capability domain. ``group_for_provider`` (in the testsuite's
 ``dialect_diff``) reads the group from the provider's module leaf, so a module
 spelled ``identifier.py`` made ``bigquery:identifier`` appear as a capability
-group holding one member -- ``format_identifier`` -- which renders a name and
+group holding one member -- ``format_identifier`` -- which formats a name and
 answers no capability question. The ``.mixins.object_`` path marker is what the
 kernel recognises: it keeps name and identifier formatters out of the group
 surface entirely (``is_capability_domain`` returns False for them), which is

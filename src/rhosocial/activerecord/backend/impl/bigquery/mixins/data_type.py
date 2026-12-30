@@ -23,7 +23,7 @@ from typing import Tuple
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
 # The substitute-type answer moved to the fixed suggestion namespace; this
-# module keeps the rendering side and inherits the mapping half.
+# module keeps the formatting side and inherits the mapping half.
 from ..suggestion.substitute_type_suggestion import (
     BigQuerySubstituteTypeSuggestionMixin,
 )
@@ -76,17 +76,17 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
 
     The three BigQuery types with no core concept — ``GEOGRAPHY``,
     ``BIGNUMERIC`` and ``RANGE`` — are reachable today as a
-    :class:`~...expression.types.custom.CustomType`, which this mixin renders;
+    :class:`~...expression.types.custom.CustomType`, which this mixin formats;
     when they grow classes of their own, they sit on the root ``DataType`` and
     their docstrings must say why there is no core concept to inherit.
 
-    Every concept is *declared* one way or the other: rendered (a
+    Every concept is *declared* one way or the other: formatted (a
     ``format_data_type_<name>`` / ``supports_data_type_<name>`` pair) or
     substituted (an entry in ``suggest_substitute_types()``). Silence is the one
     answer that is not allowed — it leaves a caller who asked told only that
     the type is unsupported.
 
-    Where several concepts render as the same BigQuery type — the four integer
+    Where several concepts format as the same BigQuery type — the four integer
     widths are all ``INT64``, the three character concepts are all ``STRING``
     — that is a documented substitution, not an accident: the concepts differ
     in a range or a length convention, and BigQuery does not encode either in
@@ -96,7 +96,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
     another, and it does not happen here: ``unsigned`` is in the integer
     concepts' ``PARAMETERS``, and since BigQuery has no unsigned integer to
     collapse it onto, every one of the four integer formatters refuses it by
-    name rather than rendering the same ``INT64`` either way. See
+    name rather than formatting the same ``INT64`` either way. See
     :meth:`_refuse_unsigned_integer`.
 
     The same rule governs every other field that is part of a type's identity,
@@ -135,7 +135,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
     SQL:2016 and is honoured by the backends whose types can carry it;
     deleting it from ``PARAMETERS`` would make ``FloatType(precision=24)`` and
     ``FloatType(precision=53)`` the *same column on every backend*, including the
-    ten that render them differently.  What is missing here is not the field but
+    ten that format them differently.  What is missing here is not the field but
     the place to put it, which is a fact about this backend's type list and
     nothing about the concept — precisely the case :attr:`DataType.PARAMETERS`
     says to answer with a refusal.
@@ -177,8 +177,8 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         class, so ``IntegerType(unsigned=True)`` is constructible and the flag
         reaches the formatter.  It is also in ``PARAMETERS``, hence in
         ``__eq__``/``__hash__``, hence two declarations differing only in it are
-        different columns — so the flag has to change the rendered SQL or stop
-        the render.  Writing ``INT64`` for an unsigned request would create a
+        different columns — so the flag has to change the formatted SQL or stop
+        the format.  Writing ``INT64`` for an unsigned request would create a
         column that accepts the negatives the caller declared it would not, and
         report success: the same silent loss as accepting the flag and
         discarding it, which is what this replaces.
@@ -219,7 +219,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         value, and that belongs in a ``CHECK`` constraint.
 
         ``concept_word`` is the width the caller asked for, not the word this
-        backend writes — all four render ``INT64``, so naming the requested
+        backend writes — all four format ``INT64``, so naming the requested
         width is the only way the message can say *which* of the four was
         refused.
 
@@ -229,7 +229,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         non-boolean reaches here rather than being rejected at construction.  A
         truth test cannot see it: ``unsigned=0``, ``unsigned=""`` and
         ``unsigned=None`` are all falsy, so they would pass the test below and
-        render a signed ``INT64`` and report success, which on this backend is
+        format a signed ``INT64`` and report success, which on this backend is
         the loss of the caller's declaration with no change at all in the DDL
         to show for it.
         """
@@ -259,13 +259,13 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_tinyint(self, expr: TinyIntType) -> Tuple[str, tuple]:
-        """``TINYINT`` / ``INT1`` — the 1-byte integer concept, rendered ``INT64``.
+        """``TINYINT`` / ``INT1`` — the 1-byte integer concept, formatted ``INT64``.
 
         BigQuery has exactly one integer type: ``INT64``, a signed 64-bit value
         in an 8-byte column. So the four integer concepts do not differ in
         *storage* on this backend — they differ only in the range a value is
         expected to occupy, and that range is checked when the value is read or
-        written rather than by the column's type. Rendering the narrowest of
+        written rather than by the column's type. Formatting the narrowest of
         them as ``INT64`` is therefore a documented widening: the column is
         eight bytes where a 1-byte column would have been. Every value a
         ``TINYINT`` could hold is representable, so nothing is lost but the
@@ -287,7 +287,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_smallint(self, expr: SmallIntType) -> Tuple[str, tuple]:
-        """``SMALLINT`` / ``INT2`` — the 2-byte integer concept, rendered ``INT64``.
+        """``SMALLINT`` / ``INT2`` — the 2-byte integer concept, formatted ``INT64``.
 
         Widened for the reason given in :meth:`format_data_type_tinyint`: one
         integer type on this backend, so the width is a value constraint rather
@@ -304,7 +304,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_integer(self, expr: IntegerType) -> Tuple[str, tuple]:
-        """``INTEGER`` / ``INT`` — rendered ``INT64``.
+        """``INTEGER`` / ``INT`` — formatted ``INT64``.
 
         ``INT`` is SQL's own shorthand for ``INTEGER``, so both spellings are
         accepted; BigQuery writes neither and writes ``INT64``, which is the
@@ -321,11 +321,11 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_bigint(self, expr: BigIntType) -> Tuple[str, tuple]:
-        """``BIGINT`` / ``INT8`` — rendered ``INT64``.
+        """``BIGINT`` / ``INT8`` — formatted ``INT64``.
 
         The only integer width BigQuery names, so this one is a rename rather
         than a widening: ``INT8`` and ``BIGINT`` are 64-bit signed integers and
-        ``INT64`` is 64-bit signed. It is rendered as ``INT64`` because
+        ``INT64`` is 64-bit signed. It is formatted as ``INT64`` because
         ``BIGINT`` is not in BigQuery's DDL grammar at all.
 
         ``unsigned`` is refused rather than ignored; see
@@ -343,7 +343,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_real(self, expr: RealType) -> Tuple[str, tuple]:
-        """``REAL`` — the 4-byte IEEE 754 binary32 concept, rendered ``FLOAT64``.
+        """``REAL`` — the 4-byte IEEE 754 binary32 concept, formatted ``FLOAT64``.
 
         BigQuery has one floating-point type, ``FLOAT64``, which is 8-byte
         binary64, so the column is twice as wide as a ``REAL`` column would be.
@@ -373,7 +373,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         only parameter, and ``FLOAT64`` takes neither ``precision`` nor
         ``scale`` (BigQuery's own REST reference: "It is invalid to set
         precision or scale if type != 'NUMERIC' and != 'BIGNUMERIC'").  A signed
-        ``RealType`` still renders ``FLOAT64``, unchanged.
+        ``RealType`` still formats ``FLOAT64``, unchanged.
 
         No live BigQuery server was reachable from the machine this was written
         on, so the citations here are BigQuery's documentation and not a
@@ -434,13 +434,13 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         discarding it, which is what this replaces.
 
         ``concept_word`` is the concept the caller asked for, not the word this
-        backend writes -- ``FLOAT``, ``REAL`` and ``DOUBLE PRECISION`` all render
-        ``FLOAT64``, and ``DECIMAL``/``NUMERIC``/``DEC`` all render ``NUMERIC``
+        backend writes -- ``FLOAT``, ``REAL`` and ``DOUBLE PRECISION`` all format
+        ``FLOAT64``, and ``DECIMAL``/``NUMERIC``/``DEC`` all format ``NUMERIC``
         -- so naming the requested concept is the only way the message can say
         *which* of them was refused.  ``REAL`` is the sharpest case: BigQuery has
         no 4-byte floating-point type at all, so an unsigned ``REAL`` would be
         dropped on a column whose storage is the same ``FLOAT64`` a
-        ``DOUBLE PRECISION`` asks for, and a message naming only the rendered
+        ``DOUBLE PRECISION`` asks for, and a message naming only the formatted
         word would leave the caller thinking the two concepts are one column.
 
         No live BigQuery server was reachable from the machine this was written
@@ -450,7 +450,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         Note that ``_refuse_float_precision`` already refuses ``precision`` for
         ``FLOAT`` and this refuses ``unsigned`` for the same concept: two fields,
         two reasons, two messages.  Neither is a version gate.  ``FloatType()``
-        with neither set still renders ``FLOAT64`` perfectly well.
+        with neither set still formats ``FLOAT64`` perfectly well.
 
         ``UnsupportedFeatureError``, not ``ValueError``: a declaration this
         grammar cannot express at all, not a wrong value.  The two do not share
@@ -460,10 +460,10 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         The shape check is first for the reason given in
         :meth:`_refuse_unsigned_integer`: the field arrives unjudged, and a
         falsy non-boolean — ``0``, ``""``, ``None``, an empty container — is
-        invisible to the truth test below, so it would render a signed
+        invisible to the truth test below, so it would format a signed
         ``NUMERIC`` / ``FLOAT64`` and report success.  ``REAL`` reaches this
         gate too, through the substitution its own formatter documents, so the
-        shape is checked on the concept and not on the word it renders to.
+        shape is checked on the concept and not on the word it formats to.
         """
         unsigned = data_type.unsigned
         if not isinstance(unsigned, bool):
@@ -497,7 +497,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         ``precision`` is in ``FloatType.PARAMETERS``, so it reaches
         ``identity()``: ``FloatType(precision=24)`` and ``FloatType(precision=53)``
         are *different columns* as far as the schema differ is concerned, and it
-        reports a change between them.  The formatter used to render ``FLOAT64``
+        reports a change between them.  The formatter used to format ``FLOAT64``
         for both, so that change produced byte-identical DDL and the differ
         reported a migration that would not have changed anything.  That is the
         paradigm violation, and it is not redeemed by the fact that ``FLOAT64``
@@ -532,7 +532,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         "parameterized" only for *parameterized queries* in the query editor —
         never a parameterised ``TIMESTAMP`` or ``FLOAT64``.  So the refusal does
         not belong in ``supports_data_type_float()``, which stays unconditional:
-        ``FloatType()`` with no precision still renders ``FLOAT64`` perfectly
+        ``FloatType()`` with no precision still formats ``FLOAT64`` perfectly
         well, and it is only the *field* that cannot be honoured.
         https://cloud.google.com/bigquery/docs/release-notes
         """
@@ -561,7 +561,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_float(self, expr: FloatType) -> Tuple[str, tuple]:
-        """``FLOAT(p)`` — a binary precision — rendered ``FLOAT64``.
+        """``FLOAT(p)`` — a binary precision — formatted ``FLOAT64``.
 
         SQL's ``FLOAT(p)`` names a *precision*, and BigQuery has no
         parameterised floating-point type to put it in: ``FLOAT64`` is the only
@@ -591,7 +591,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_double(self, expr: DoubleType) -> Tuple[str, tuple]:
-        """``DOUBLE`` / ``DOUBLE PRECISION`` — rendered ``FLOAT64``.
+        """``DOUBLE`` / ``DOUBLE PRECISION`` — formatted ``FLOAT64``.
 
         ``FLOAT64`` *is* this concept: 8-byte IEEE 754 binary64, under
         BigQuery's name. Neither ``DOUBLE`` nor ``DOUBLE PRECISION`` is in
@@ -713,7 +713,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         )
 
     def format_data_type_decimal(self, expr: DecimalType) -> Tuple[str, tuple]:
-        """``DECIMAL`` / ``NUMERIC`` / ``DEC`` — rendered ``NUMERIC``.
+        """``DECIMAL`` / ``NUMERIC`` / ``DEC`` — formatted ``NUMERIC``.
 
         BigQuery's exact fixed-point type, and it takes the same
         ``NUMERIC(precision, scale)`` parameters, so a precision and scale
@@ -742,7 +742,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         ``NUMERIC(P, s)`` the caller had in mind; and a bare ``NUMERIC(P)`` —
         the only other way to reach a scale on this grammar — means scale 0, not
         the default scale of 9.  Saying which of the two is wanted is the
-        caller's to make, so the render stops instead of guessing.  PostgreSQL's
+        caller's to make, so the format stops instead of guessing.  PostgreSQL's
         ``numeric(precision, scale)`` has the same shape and is refused there for
         the same reason.
 
@@ -756,7 +756,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
 
         Note what this is *not*: the scale itself is honoured, loudly and
         visibly, on every request that carries a precision — ``NUMERIC(10, 2)``
-        is a different column from ``NUMERIC(10, 0)`` and renders differently.
+        is a different column from ``NUMERIC(10, 0)`` and formats differently.
         Only the un-anchorable request and the out-of-range value are refused.
 
         ``unsigned`` is refused as well, and by the same method that refuses it
@@ -814,7 +814,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_boolean(self, expr: BooleanType) -> Tuple[str, tuple]:
-        """``BOOLEAN`` / ``BOOL`` — rendered ``BOOL``.
+        """``BOOLEAN`` / ``BOOL`` — formatted ``BOOL``.
 
         ``BOOL`` is BigQuery's own (and SQLite's) spelling of the SQL standard's
         ``BOOLEAN``; the standard's word is not in BigQuery's DDL grammar. Both
@@ -855,10 +855,10 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         unbounded — and it is the only other answer this formatter has.
 
         This is not a cosmetic check.  ``length=0`` used to fall through a
-        truthiness test and render the *bare word* ``STRING``: a caller who
+        truthiness test and format the *bare word* ``STRING``: a caller who
         declared a bounded column got an unbounded one and no error at all, which
         is the paradigm violation — the declared column is not the column
-        rendered, the SQL does not say so, and nothing reports it.  ``length=-1``
+        formatted, the SQL does not say so, and nothing reports it.  ``length=-1``
         reached the DDL as ``STRING(-1)``.  Both are now refused, naming the
         value and the bound.
 
@@ -877,7 +877,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         ``BYTES(n)``.  :class:`~...expression.types.blob.BlobType` takes no
         length at all, and the two byte-string concepts that do —
         ``BinaryType`` / ``VarBinaryType`` — are *suggested* rather than
-        rendered, so ``format_data_type`` refuses them before any length is read.
+        formatted, so ``format_data_type`` refuses them before any length is read.
         That is the absence of a gap rather than a gap in a check.
         """
         if length is None:
@@ -896,7 +896,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
             )
 
     def format_data_type_char(self, expr: CharType) -> Tuple[str, tuple]:
-        """``CHAR`` / ``CHARACTER`` — rendered ``STRING``.
+        """``CHAR`` / ``CHARACTER`` — formatted ``STRING``.
 
         BigQuery has one character type, ``STRING``: variable-length UTF-8 up
         to 10 MB, optionally declared with a maximum length. There is no
@@ -906,7 +906,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         occupy it. The concept is preserved (a bounded run of characters) and
         the *kind* of bound is not, which is the substitution worth stating.
 
-        Both spellings are accepted and render identically.
+        Both spellings are accepted and format identically.
 
         A declared length is range-checked against the one bound the reference
         states; see :meth:`_check_string_length`.
@@ -923,11 +923,11 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_varchar(self, expr: VarCharType) -> Tuple[str, tuple]:
-        """``VARCHAR`` / ``CHARACTER VARYING`` — rendered ``STRING``.
+        """``VARCHAR`` / ``CHARACTER VARYING`` — formatted ``STRING``.
 
         Same substitution as :meth:`format_data_type_char`, and here it is not
         even a substitution: a variable-length bounded string is exactly what
-        ``STRING(length)`` is. Both spellings render identically, and a declared
+        ``STRING(length)`` is. Both spellings format identically, and a declared
         length is range-checked the same way; see :meth:`_check_string_length`.
         """
         self._check_spelling(expr, VarCharType)
@@ -939,7 +939,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_text(self, expr: TextType) -> Tuple[str, tuple]:
-        """``TEXT`` / ``CLOB`` — rendered ``STRING``.
+        """``TEXT`` / ``CLOB`` — formatted ``STRING``.
 
         Unbounded character data, which is what ``STRING`` is. BigQuery has no
         ``TEXT`` type and no ``CLOB``, so both spellings are accepted and
@@ -975,12 +975,12 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         bq_word: str,
     ) -> None:
         """Refuse a fractional-seconds ``precision`` on the zone-less date/time
-        concepts, because none of the BigQuery types they render is
+        concepts, because none of the BigQuery types they format is
         parameterised.
 
         All temporal concepts carry ``precision`` in ``PARAMETERS``, so two
         declarations differing only in it are different columns and the differ
-        reports them as such.  The formatters used to render the bare word in
+        reports them as such.  The formatters used to format the bare word in
         every case, so the differ reported a change that produced byte-identical
         DDL — and, worse, the caller had asked for a column that rounds to a
         different number of fractional digits and had been handed one that does
@@ -1010,7 +1010,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
           by the storage as it stands, and refusing it would refuse the one type
           on this backend that already answers the request.  There is still no
           ``TIMESTAMP(P)`` in the grammar, so :meth:`format_data_type_timestamp`
-          accepts the field and does not render it.  Where the reference does
+          accepts the field and does not format it.  Where the reference does
           accept a microsecond count it is as a *date-arithmetic operand* —
           ``TIMESTAMP_ADD(ts, INTERVAL n MICROSECOND)``, ``TIMESTAMP_MICROS(ts)``
           — never as a column declaration.
@@ -1039,8 +1039,8 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         https://cloud.google.com/bigquery/docs/release-notes
 
         ``concept_word`` is the concept the caller asked for and ``bq_word`` the
-        BigQuery type it renders as; they differ for the zoned time-of-day
-        concept (``TIME WITH TIME ZONE`` renders as the unzoned BigQuery type),
+        BigQuery type it formats as; they differ for the zoned time-of-day
+        concept (``TIME WITH TIME ZONE`` formats as the unzoned BigQuery type),
         and naming both is what lets the message say which declaration was
         refused rather than only which one would have been written.  The
         suggestion names the *class* instead, read off the instance, because
@@ -1091,7 +1091,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_timetz(self, expr: TimeTzType) -> Tuple[str, tuple]:
-        """``TIME WITH TIME ZONE`` — rendered ``TIME``.
+        """``TIME WITH TIME ZONE`` — formatted ``TIME``.
 
         BigQuery has one time-of-day type and it carries no zone: ``TIME`` is
         the wall-clock reading of a time, unanchored to any offset. So the zone
@@ -1103,8 +1103,8 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
 
         The ``precision`` field is a *separate* loss and it is refused, not
         folded into the substitution above: this concept is substituted for
-        ``TIME`` and rendered as ``TIME``, and a requested precision still stops
-        the render, because ``TIME`` is the very type with no parameter to put it
+        ``TIME`` and formatted as ``TIME``, and a requested precision still stops
+        the format, because ``TIME`` is the very type with no parameter to put it
         in.  See :meth:`_refuse_temporal_precision`.
         """
         self._refuse_temporal_precision(expr, "TIME WITH TIME ZONE", "TIME")
@@ -1129,11 +1129,11 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_timestamp(self, expr: TimestampType) -> Tuple[str, tuple]:
-        """``TIMESTAMP`` — rendered ``TIMESTAMP``; a declared precision is ignored.
+        """``TIMESTAMP`` — formatted ``TIMESTAMP``; a declared precision is ignored.
 
         BigQuery has no zone-less timestamp type to distinguish it from: its
         ``TIMESTAMP`` is an absolute instant normalised to UTC, so the concept
-        renders as written.
+        formats as written.
 
         A declared fractional-seconds ``precision`` is accepted here rather than
         refused.  ``TIMESTAMP`` keeps microseconds as its own storage resolution
@@ -1144,7 +1144,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         ``precision=6`` the shared fixture asks for when the dialect reports
         ``supports_microsecond_timestamp()``) names the storage this column
         already has.  There is still no ``TIMESTAMP(P)`` in the grammar, so the
-        parameter is never rendered; the point is that the field is satisfiable
+        parameter is never formatted; the point is that the field is satisfiable
         rather than refused.  The refusal stays on ``DATETIME``/``TIME`` — see
         :meth:`_refuse_temporal_precision`.
         https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types
@@ -1155,7 +1155,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_timestamptz(self, expr: TimestampTzType) -> Tuple[str, tuple]:
-        """``TIMESTAMP WITH TIME ZONE`` — rendered ``TIMESTAMP``.
+        """``TIMESTAMP WITH TIME ZONE`` — formatted ``TIMESTAMP``.
 
         Exactly this concept, under BigQuery's name: its ``TIMESTAMP`` is an
         absolute point in time independent of any time zone or daylight-saving
@@ -1164,7 +1164,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         record one.
 
         A declared ``precision`` is accepted and ignored on the same grounds as
-        :meth:`format_data_type_timestamp`: this concept renders as the same
+        :meth:`format_data_type_timestamp`: this concept formats as the same
         microsecond-resolution ``TIMESTAMP``, whose storage already is the
         requested resolution.  No ``TIMESTAMP(P)`` is emitted.
         """
@@ -1178,14 +1178,14 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_blob(self, expr: BlobType) -> Tuple[str, tuple]:
-        """``BLOB`` / ``BYTEA`` — rendered ``BYTES``.
+        """``BLOB`` / ``BYTEA`` — formatted ``BYTES``.
 
         ``BYTES`` is BigQuery's byte-string type and has the same storage shape
         as ``BYTEA``: variable-length, unbounded by the type, up to 8 MB. Neither
         ``BLOB`` nor ``BYTEA`` is in BigQuery's DDL grammar, so both spellings
         are accepted and normalised.
 
-        The fixed- and variable-length byte-string concepts do **not** render
+        The fixed- and variable-length byte-string concepts do **not** format
         here at all — see :meth:`suggest_substitute_types` for why ``BYTES``'s
         declared length is a maximum rather than a width.
         """
@@ -1212,7 +1212,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         return True
 
     def format_data_type_jsonb(self, expr: JsonBType) -> Tuple[str, tuple]:
-        """``JSONB`` — rendered ``JSON``.
+        """``JSONB`` — formatted ``JSON``.
 
         The binary JSON representation PostgreSQL calls ``JSONB`` is not a
         distinct type in BigQuery: there is one ``JSON`` type and it is the
@@ -1286,7 +1286,7 @@ class BigQueryTypeSupportMixin(BigQuerySubstituteTypeSuggestionMixin):
         today instead of being told the type is unsupported.
 
         The name was validated by ``CustomType.__init__`` against the package's
-        type-name grammar, which is what makes rendering it here safe without a
+        type-name grammar, which is what makes formatting it here safe without a
         second check: a type name lands in a position that cannot take a bound
         parameter, so the grammar is where an injected fragment has to stop,
         and every formatter shares that one gate.
@@ -1312,7 +1312,7 @@ class BigQueryArrayMixin:
     #: module they happen to share with the rest of the type table.
     __capability_group__ = "array"
     #: No group-level gate here: the shared ``generic:array`` group owns the
-    #: renderer and the per-question probes, and these two are this backend's
+    #: formatter and the per-question probes, and these two are this backend's
     #: own answers.
     __capability_gate__ = False
 

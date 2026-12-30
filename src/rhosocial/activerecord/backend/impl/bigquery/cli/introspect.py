@@ -480,7 +480,7 @@ def _refuse_unused_arguments(args) -> None:
     takes a column read ``--column``, and only ``join-coverage`` reads the
     two right-hand names, so only they may be given them.
 
-    The handler is also driven with hand-built namespaces (the offline
+    The handler is also driven with hand-constructed namespaces (the offline
     tests), which carry no flags at all -- an absent attribute is "not
     given", not an error. Each declared flag is read directly and an absent
     one is handled explicitly.
@@ -658,7 +658,7 @@ def _async_questions(args) -> Dict[str, Callable[[Any], Any]]:
     """The same mapping, for the async introspector.
 
     The calls are literally the same: an async introspector's method
-    returns the awaitable the runner awaits, so the mapping is built once
+    returns the awaitable the runner awaits, so the mapping is created once
     in :func:`_questions` and read here unchanged.
     """
     return _questions(args)

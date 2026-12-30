@@ -15,7 +15,7 @@ code that never saw the dialect's escaping, so a dataset or table name
 containing a backtick produced SQL the server refuses.
 
 So this module owns both statements as nodes. The projections and the relation
-are built here, ``to_sql()`` renders them, and the caller executes the text and
+are created here, ``to_sql()`` formats them, and the caller executes the text and
 parameters it gets back. It lives in a mixin rather than on one backend class
 because the async backend runs the same two probes and there must be only one
 answer.
@@ -39,7 +39,7 @@ from rhosocial.activerecord.backend.expression.statements import QueryStatement
 
 
 class BigQueryQualifiedNameMixin:
-    """Renders a relation named by ``options`` through the dialect."""
+    """Formats a relation named by ``options`` through the dialect."""
 
     def _relation_object(
         self, table: str, schema_name: Optional[str]
@@ -53,7 +53,7 @@ class BigQueryQualifiedNameMixin:
                 so there is one construction and not two.
 
         Returns:
-            The ``Table`` object. Render it with ``to_sql()``.
+            The ``Table`` object. Format it with ``to_sql()``.
         """
         return Table(self.dialect, table, schema_name=schema_name)
 
@@ -65,7 +65,7 @@ class BigQueryQualifiedNameMixin:
         The expression behind :meth:`_next_pk_value`. The zero and the one are
         :class:`~...expression.value_types.parameter.Parameter` values marked ``inline=True``: they
         are constants of the statement rather than caller data, and inlining
-        keeps the rendered text what the f-string used to produce.
+        keeps the formatted text what the f-string used to produce.
         """
         dialect = self.dialect
         highest = MaxFunction(dialect, Column(dialect, pk_column))
@@ -88,8 +88,8 @@ class BigQueryQualifiedNameMixin:
 
         The expression behind :meth:`_count_matching`. ``where`` is the caller's
         ``WhereClause`` as the update/delete options carry it, so its condition
-        is rendered by the clause rather than by a prefix strip: the previous
-        version read the rendered text back and cut ``"WHERE "`` off the front,
+        is formatted by the clause rather than by a prefix strip: the previous
+        version read the formatted text back and cut ``"WHERE "`` off the front,
         which is a formatter's job being done by string surgery.
         """
         dialect = self.dialect

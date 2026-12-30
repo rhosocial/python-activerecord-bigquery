@@ -10,14 +10,14 @@ a multi-row ``INSERT`` is one parameter, so this ceiling is the dimension the
 dialect can state statically, and ``rows_per_batch`` divides it by the
 parameters one row contributes.
 
-The query-length limits on the same page bound rendered size, not row count, so
+The query-length limits on the same page bound formatted size, not row count, so
 they are deliberately not translated into a row cap. The first of them is a
-character count and therefore the one the rendered-length dimension answers:
+character count and therefore the one the formatted-length dimension answers:
 
 * "Maximum SQL query character length" is 1,024k characters
   (https://cloud.google.com/bigquery/quotas#max_sql_query_character_length) --
   read as 1024 x 1024 characters, the quota page's ``k``, and declared as
-  ``max_sql_length``: the execution boundary sees the rendered text and warns
+  ``max_sql_length``: the execution boundary sees the formatted text and warns
   past that length, which is a fact this dialect can state where no row cap
   could;
 * "Maximum unresolved GoogleSQL query length" is 1 MB
@@ -29,7 +29,7 @@ The remaining two are byte budgets over a stage this layer does not see
 (unresolved / resolved query text), so they stay undeclared: a dimension that
 cannot be observed cannot be warned against honestly.
 
-How many rows fit under those limits depends on the rendered statement's
+How many rows fit under those limits depends on the formatted statement's
 identifier lengths, literal formatting and whitespace, so no static rows-per-
 statement follows from them. BigQuery documents no per-statement row cap either,
 which leaves ``max_rows`` and ``default_rows`` unset.

@@ -22,7 +22,7 @@ What is here, and why each is not just a ``True``
 ------------------------------------------------
 
 * ``supports_catalog`` and ``supports_catalog_qualification`` are separate
-  questions. BigQuery renders the project as a matter of course; PostgreSQL has
+  questions. BigQuery formats the project as a matter of course; PostgreSQL has
   a database and returns ``False`` for the second.
 * ``supports_schema_qualification`` is the naming switch and not
   :meth:`supports_schema`, which lives on :class:`~.schema.BigQuerySchemaMixin`
@@ -44,7 +44,7 @@ Position in the base list is load-bearing
 Core's ``NamespaceMixin`` supplies the defaults for all three switches, and C3
 linearisation gives the *first* name in ``BigQueryDialect``'s base list
 priority. This mixin therefore stays ahead of ``NamespaceMixin`` -- moved after
-it, every BigQuery name would render unqualified and no test on earth would
+it, every BigQuery name would format unqualified and no test on earth would
 catch it, because the statement would still be well-formed. It is likewise ahead
 of the object protocols, which derive from ``NamespaceSupport`` and therefore
 require it first.
@@ -67,7 +67,7 @@ class BigQueryNamespaceMixin:
 
     #: The dataset an unqualified relation name belongs to, when the connection
     #: has one. ``BigQueryDialect`` sets this from the backend's configuration;
-    #: a dialect constructed on its own keeps ``None`` and renders as before.
+    #: a dialect constructed on its own keeps ``None`` and formats as before.
     #:
     #: This exists because BigQuery does not resolve a bare ``users`` from a
     #: connection-level default in every execution path -- the REST
@@ -78,12 +78,12 @@ class BigQueryNamespaceMixin:
     default_dataset: Optional[str] = None
 
     def format_qualified_name(self, expr: Any) -> Tuple[str, tuple]:
-        """Render a relation's name, filling in the default dataset.
+        """Format a relation's name, filling in the default dataset.
 
         A relation with neither a catalog nor a schema is a bare name. When
         this dialect carries a default dataset (the backend configured one),
         the dataset becomes the name's inner namespace, so ``Table(dialect,
-        "users")`` renders ``test_query_basic`users``` rather than depending on
+        "users")`` formats ``test_query_basic`users``` rather than depending on
         the connection's default.
 
         Only relations get the substitution: a ``Schema`` object names the
@@ -93,7 +93,7 @@ class BigQueryNamespaceMixin:
         that name (see :meth:`~.cte.BigQueryCTEMixin.format_with_statement`).
 
         Args:
-            expr: The named object being rendered.
+            expr: The named object being formatted.
 
         Returns:
             A ``(sql, params)`` tuple; params is empty.
@@ -117,7 +117,7 @@ class BigQueryNamespaceMixin:
         return super().format_qualified_name(expr)
 
     def _is_cte_name(self, name: str) -> bool:
-        """Whether ``name`` is bound by a ``WITH`` clause being rendered."""
+        """Whether ``name`` is bound by a ``WITH`` clause being formatted."""
         return any(name in scope for scope in self._cte_scopes())
 
     def supports_catalog(self) -> bool:
@@ -125,7 +125,7 @@ class BigQueryNamespaceMixin:
         return True
 
     def supports_catalog_qualification(self) -> bool:
-        """BigQuery renders the project when a name carries one.
+        """BigQuery formats the project when a name carries one.
 
         ``project.dataset.table`` is the spelling BigQuery documents, so the
         project is never left implicit the way PostgreSQL's database is.
@@ -133,10 +133,10 @@ class BigQueryNamespaceMixin:
         return True
 
     def supports_schema_qualification(self) -> bool:
-        """BigQuery renders the dataset when a name carries one.
+        """BigQuery formats the dataset when a name carries one.
 
         ``dataset.table`` is the two-part form the ``FROM`` clause documents, so
-        a dataset on a name is rendered rather than left implicit.
+        a dataset on a name is formatted rather than left implicit.
 
         This is the *naming* switch and not :meth:`supports_schema`, which
         answers the DDL question -- does the engine have schemas at all, can it
@@ -151,7 +151,7 @@ class BigQueryNamespaceMixin:
         A BigQuery path is ``project.dataset.table``: the project never stands
         alone above a table, so ``project.table`` is not a name BigQuery can
         resolve. A project with no dataset is therefore refused here rather
-        than rendered into SQL the server would reject.
+        than formatted into SQL the server would reject.
 
         The one documented exception is the project-level
         ``INFORMATION_SCHEMA.SCHEMATA`` view, whose scope table reads
@@ -161,13 +161,13 @@ class BigQueryNamespaceMixin:
         qualifier, so they keep the refusal.
         https://cloud.google.com/bigquery/docs/information-schema-datasets-schemata
 
-        The check runs while rendering, not while constructing, because only
+        The check runs while formatting, not while constructing, because only
         then is the dialect -- and therefore what this dialect can express --
         known. It is reached from core's ``validate_namespace``, which calls it
         for every named object; there is no per-object path to it.
 
         Args:
-            expr: The schema object being rendered.
+            expr: The schema object being formatted.
 
         Raises:
             ValueError: *expr* carries a project but no dataset.

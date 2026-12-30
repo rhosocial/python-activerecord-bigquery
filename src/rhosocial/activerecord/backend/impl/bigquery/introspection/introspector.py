@@ -20,10 +20,10 @@ partitions              ``INFORMATION_SCHEMA.PARTITIONS``
 ======================  ==========================================
 
 **No SQL is written here.** Every question is a statement object from
-:mod:`...expression.introspection`, rendered by the dialect mixin
+:mod:`...expression.introspection`, formatted by the dialect mixin
 (:mod:`...mixins.introspection`) into SQL text through ``to_sql()``. This
 module resolves *which* dataset and project a question is about, runs the
-rendered text through the executor, and parses the rows. That split is the
+formatted text through the executor, and parses the rows. That split is the
 project rule, and it is what makes the backtick quoting of a
 ``project.dataset`` path the dialect's business rather than something
 restated by hand here -- where a name containing a backtick would produce
@@ -32,7 +32,7 @@ SQL the server refuses.
 **Dataset ↔ schema.** BigQuery has ``project.dataset.table`` and no schema
 level below a dataset, so the core ``schema`` parameter carries a dataset
 ID here. Pass the dataset alone and the configured project is used, or pass
-``project.dataset`` to read a dataset in another project. Builders that
+``project.dataset`` to read a dataset in another project. The statements that
 need a dataset raise :class:`ValueError` with that instruction when neither
 the argument nor the connection config supplies one; nothing is guessed.
 
@@ -57,11 +57,11 @@ the emulator's ``_EMULATOR_COLUMNS_PROJECTION``.
 referenced table or its columns, and BigQuery has no
 ``REFERENTIAL_CONSTRAINTS`` view. A :class:`IntrospectionForeignKeyInfo`
 whose ``referenced_table`` is empty would be a worse answer than no answer,
-so :meth:`list_foreign_keys` returns an empty list and the builder refuses
+so :meth:`list_foreign_keys` returns an empty list and the statement refuses
 rather than fabricating the other side.
 
 *Triggers.* BigQuery has no triggers, so :meth:`list_triggers` returns an
-empty list and the builder refuses instead of inventing a catalog view.
+empty list and the statement refuses instead of inventing a catalog view.
 
 *Indexes.* BigQuery has no user-created indexes and its catalog exposes no
 index view, so :meth:`supports_index_introspection` answers ``False`` and
@@ -302,7 +302,7 @@ def _asked_columns(row: Dict[str, Any]) -> Tuple[str, ...]:
 
 
 def _isoformat(value: Any) -> Optional[str]:
-    """Render a catalog time as ISO-8601 text, leaving absent values absent."""
+    """Format a catalog time as ISO-8601 text, leaving absent values absent."""
     if value is None:
         return None
     if isinstance(value, datetime):
@@ -335,7 +335,7 @@ def _as_bool(value: Any) -> Optional[bool]:
 def _as_option_bool(value: Any) -> Optional[bool]:
     """Read a ``TABLE_OPTIONS`` boolean option value as a bool, or ``None``.
 
-    Option values are the catalog's rendering of the option's declared type;
+    Option values are the catalog's formatting of the option's declared type;
     a ``BOOL`` option arrives as ``true``/``false`` (the two spellings
     ``TABLE_OPTIONS`` documents), and an absent option stays ``None`` -- not
     ``False``, which would claim the option was set to off.
@@ -375,11 +375,11 @@ def _pseudo_partition_columns(rows: List[Dict[str, Any]]) -> Tuple[str, ...]:
 
 
 class BigQueryIntrospectorMixin(IntrospectorMixin):
-    """SQL building and row parsing shared by the sync and async managers.
+    """SQL construction and row parsing shared by the sync and async managers.
 
     The ``*_statement`` factories resolve *which* dataset and project a
     question is about and construct the matching statement object from
-    :mod:`...expression.introspection`; rendering is the dialect's job. The
+    :mod:`...expression.introspection`; formatting is the dialect's job. The
     ``parse_*`` methods are pure Python: rows in, core introspection
     dataclasses out, shared by both managers.
 
@@ -462,7 +462,7 @@ class BigQueryIntrospectorMixin(IntrospectorMixin):
     def _schema_label(self, schema: Optional[str]) -> str:
         """Return the dataset ID to record on a parsed object.
 
-        Parsing never raises for a missing dataset: the object being built
+        Parsing never raises for a missing dataset: the object being created
         still carries whatever the query already selected, and the caller
         that asked for it supplied the qualifier in the first place.
         """
@@ -481,7 +481,7 @@ class BigQueryIntrospectorMixin(IntrospectorMixin):
         return self._resolve_dataset(schema)
 
     # ------------------------------------------------------------------ #
-    # Statement factories — rendered by the dialect
+    # Statement factories — formatted by the dialect
     # ------------------------------------------------------------------ #
 
     def database_info_statement(self) -> "BigQueryDatabaseInfoQueryStatement":
@@ -1351,7 +1351,7 @@ class BigQueryIntrospectorMixin(IntrospectorMixin):
 
         ``COLUMNS.clustering_ordinal_position`` is the 1-indexed offset of
         the column within the table's clustering columns, so the list is
-        built by position rather than by the order the rows arrived in.
+        created by position rather than by the order the rows arrived in.
         """
         positioned = [
             (column.extra["clustering_ordinal_position"], column.name)
@@ -1441,7 +1441,7 @@ class BigQueryIntrospector(BigQueryIntrospectorMixin, AbstractIntrospector):
         the partition question, which reads the hidden pseudo columns the
         parser drops -- and each of them must not ask it again. The cache key
         carries the table scope, so invalidating a table drops both this
-        answer and the parsed columns built from it.
+        answer and the parsed columns created from it.
         """
         key = self._cache.key(IntrospectionScope.COLUMN, table_name, schema=schema, extra="rows")
         cached = self._cache.get(key)
@@ -1629,7 +1629,7 @@ class BigQueryIntrospector(BigQueryIntrospectorMixin, AbstractIntrospector):
         """The dataset's partition rows, the storage reducer's input.
 
         One read for the whole dataset, gated on the dialect's
-        ``supports_table_storage_introspection``: a build that cannot answer
+        ``supports_table_storage_introspection``: a dialect that cannot answer
         the family answers an empty list rather than an error, and the
         reducer keeps every slot ``None``.
         """
@@ -1681,7 +1681,7 @@ class BigQueryIntrospector(BigQueryIntrospectorMixin, AbstractIntrospector):
 
         A table the dataset does not hold raises
         :class:`~...errors.ObjectNotFoundError` rather than answering a
-        state built from no row: ``TableState`` has no "unknown" member, and
+        state created from no row: ``TableState`` has no "unknown" member, and
         an empty one would read as a table that exists and has no facts.
 
         Args:
@@ -1857,7 +1857,7 @@ class BigQueryIntrospector(BigQueryIntrospectorMixin, AbstractIntrospector):
     def partition_rows(self, table_name: str, schema: Optional[str] = None) -> List[Dict[str, Any]]:
         """The table's raw ``INFORMATION_SCHEMA.PARTITIONS`` answer.
 
-        One question, two answers built from it: the neutral partition state
+        One question, two answers created from it: the neutral partition state
         (:meth:`get_partition_state`) reads the rows for its bounds, and the
         BigQuery-specific storage shape (:meth:`get_table_storage_info`)
         parses the same rows into :class:`BigQueryPartitionInfo` values with
@@ -2181,7 +2181,7 @@ class AsyncBigQueryIntrospector(BigQueryIntrospectorMixin, AsyncAbstractIntrospe
         The async twin of :meth:`BigQueryIntrospector.get_table_state`: same
         three catalog answers awaited, same cache keys, and the same refusal
         -- :class:`~...errors.ObjectNotFoundError` -- for a table the dataset
-        does not hold, rather than a state built from no row.
+        does not hold, rather than a state created from no row.
         """
         key = self._cache.key(IntrospectionScope.TABLE, table_name, schema=schema, extra="state")
         cached = self._cache.get(key)
@@ -2210,7 +2210,7 @@ class AsyncBigQueryIntrospector(BigQueryIntrospectorMixin, AsyncAbstractIntrospe
         same three reads awaited, same neutral answer -- an empty
         :class:`PartitionState` with ``scheme`` ``None`` for a table that is
         not partitioned, never a ``None`` object and never a placeholder
-        bound built from the catalog's single ``NULL`` ``partition_id`` row
+        bound created from the catalog's single ``NULL`` ``partition_id`` row
         -- and the same cache key, ``include_stats`` in the key included.
         """
         key = self._cache.key(

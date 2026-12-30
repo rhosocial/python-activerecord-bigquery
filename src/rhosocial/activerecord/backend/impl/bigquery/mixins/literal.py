@@ -28,7 +28,7 @@ What is overridden, and why
 ---------------------------
 The kinds BigQuery agrees with the base on -- NULL, booleans (``TRUE`` /
 ``FALSE``), ``INT64``/``FLOAT64`` numeric text, and strings -- keep the
-base's rendering (strings inline correctly because the dialect overrides
+base's formatting (strings inline correctly because the dialect overrides
 ``escape_sql_string`` for GoogleSQL's backslash escaping; see
 :mod:`...impl.bigquery.dialect`). Everything else this grammar spells its
 own way:
@@ -89,12 +89,12 @@ class BigQueryLiteralValueMixin:
     literal-construction protocol live.
     """
 
-    #: A container: the literal renderer answers no capability question; the
+    #: A container: the literal formatter answers no capability question; the
     #: literal kinds' probes belong to the shared group.
     __capability_kind__ = "container"
 
     def format_literal(self, expr: Any) -> str:
-        """Render *value* as inline SQL text, BigQuery's spelling where it has one.
+        """Format *value* as inline SQL text, BigQuery's spelling where it has one.
 
         Args:
             value: The host value to write into the statement.

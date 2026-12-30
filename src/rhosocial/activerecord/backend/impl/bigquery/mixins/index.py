@@ -173,7 +173,7 @@ class BigQueryIndexMixin:
         """Whether ``CREATE TABLE`` accepts inline index definitions.
 
         ``False``: the ``CREATE TABLE`` grammar has no index definition
-        branch.  Core's renderer refuses an expression carrying ``indexes``
+        branch.  Core's formatter refuses an expression carrying ``indexes``
         regardless, and this local declaration keeps the answer from moving
         with a core default.
         """

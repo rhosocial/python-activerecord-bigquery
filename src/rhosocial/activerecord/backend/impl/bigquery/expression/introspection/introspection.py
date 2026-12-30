@@ -5,7 +5,7 @@ BigQuery answers metadata questions from its ``INFORMATION_SCHEMA`` views
 rather than from a DB-API catalog, so the questions are ordinary ``SELECT``
 statements over views the project owns. Each class below is one question: it
 collects the parameters (which dataset, which project, which table) and
-declares the dialect entry that renders it. The dialect mixin
+declares the dialect entry that formats it. The dialect mixin
 (:class:`~...mixins.introspection.BigQueryIntrospectionMixin`) owns the
 spelling -- the backtick quoting, the ``project.dataset`` qualifier, the
 bind markers -- and assembles the statement from core expression nodes
@@ -176,7 +176,7 @@ class BigQueryDatabaseInfoQueryStatement(IntrospectionExpression):
         """Initialize the statement.
 
         Args:
-            dialect: The BigQuery dialect that renders this statement.
+            dialect: The BigQuery dialect that formats this statement.
             schema: Unused -- the question is project-level. Present so the
                 class matches the shape of the other introspection
                 statements and a caller can pass one harmlessly.
@@ -185,7 +185,7 @@ class BigQueryDatabaseInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_database_info_query_statement"
 
 
@@ -193,7 +193,7 @@ class BigQueryTableListQueryStatement(IntrospectionExpression):
     """The ``INFORMATION_SCHEMA.TABLES`` question, parameterised.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         schema: The dataset, or a ``project.dataset`` pair. Required: every
             ``TABLES`` query carries a dataset qualifier (the region
             qualifier is not accepted for this view).
@@ -232,7 +232,7 @@ class BigQueryTableListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_table_list_query_statement"
 
 
@@ -246,7 +246,7 @@ class BigQueryColumnInfoQueryStatement(IntrospectionExpression):
     the parser is where a row becomes an object.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         table_name: The table whose columns are wanted.
         schema: The dataset, or a ``project.dataset`` pair. Required.
         catalog: The project to qualify the dataset with, or ``None``.
@@ -279,7 +279,7 @@ class BigQueryColumnInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_column_info_query_statement"
 
 
@@ -294,7 +294,7 @@ class BigQueryIndexInfoQueryStatement(IntrospectionExpression):
     referenced relation, so the foreign-key question refuses instead.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         table_name: The table whose primary key is wanted.
         schema: The dataset, or a ``project.dataset`` pair. Required.
         catalog: The project to qualify the dataset with, or ``None``.
@@ -317,7 +317,7 @@ class BigQueryIndexInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_index_info_query_statement"
 
 
@@ -325,7 +325,7 @@ class BigQueryViewListQueryStatement(IntrospectionExpression):
     """The ``INFORMATION_SCHEMA.VIEWS`` question.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         schema: The dataset, or a ``project.dataset`` pair. Required.
         catalog: The project to qualify the dataset with, or ``None``.
         include_system: Ignored -- every row of this view is a user view.
@@ -350,7 +350,7 @@ class BigQueryViewListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_view_list_query_statement"
 
 
@@ -358,7 +358,7 @@ class BigQueryViewInfoQueryStatement(IntrospectionExpression):
     """One view's ``INFORMATION_SCHEMA.VIEWS`` question.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         view_name: The view being asked about.
         schema: The dataset, or a ``project.dataset`` pair. Required.
         catalog: The project to qualify the dataset with, or ``None``.
@@ -380,7 +380,7 @@ class BigQueryViewInfoQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_view_info_query_statement"
 
 
@@ -397,7 +397,7 @@ class BigQueryRoutineListQueryStatement(IntrospectionExpression):
     of the family. Omitting it lists the dataset's routines.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         schema: The dataset, or a ``project.dataset`` pair. Required.
         catalog: The project to qualify the dataset with, or ``None``.
         routine_name: The routine to narrow to, or ``None`` for the listing.
@@ -419,7 +419,7 @@ class BigQueryRoutineListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_routine_list_query_statement"
 
 
@@ -435,7 +435,7 @@ class BigQueryDatasetListQueryStatement(IntrospectionExpression):
       region, spelled ``region-us``, ``region-europe-north1``, ...
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         catalog: The project whose datasets are listed, or ``None`` for
             "the query-executing project".
         location: A dataset location (``US``, ``eu``, ``us-central1`` ...).
@@ -459,7 +459,7 @@ class BigQueryDatasetListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_dataset_list_query_statement"
 
 
@@ -475,7 +475,7 @@ class BigQueryTableOptionsQueryStatement(IntrospectionExpression):
     folded into a dict for that reason.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         table_name: The table whose options are wanted.
         schema: The dataset, or a ``project.dataset`` pair. Required.
         catalog: The project to qualify the dataset with, or ``None``.
@@ -497,7 +497,7 @@ class BigQueryTableOptionsQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_table_options_query_statement"
 
 
@@ -516,7 +516,7 @@ class BigQueryPartitionListQueryStatement(IntrospectionExpression):
     per table.
 
     Args:
-        dialect: The BigQuery dialect that renders this statement.
+        dialect: The BigQuery dialect that formats this statement.
         table_name: The table whose partitions are wanted, or ``None`` for
             the dataset's partitions as a whole.
         schema: The dataset, or a ``project.dataset`` pair. Required.
@@ -539,7 +539,7 @@ class BigQueryPartitionListQueryStatement(IntrospectionExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_partition_list_query_statement"
 
 
@@ -578,7 +578,7 @@ class BigQueryColumnDataProfileQueryStatement(ColumnDataProfileQueryStatement):
     ``format_bigquery_column_data_profile_query_statement`` and the dialect
     mixin answers it. Core's statement keeps its own entry, and the mixin's
     core-named answer reads ``opaque_columns`` when the statement carries it so
-    that core's own statement -- which does not -- still renders, with every
+    that core's own statement -- which does not -- still formats, with every
     column assumed readable.
     """
 
@@ -593,14 +593,14 @@ class BigQueryColumnDataProfileQueryStatement(ColumnDataProfileQueryStatement):
         """Initialize the column data profile statement.
 
         Args:
-            dialect: The BigQuery dialect that renders this statement.
+            dialect: The BigQuery dialect that formats this statement.
             table_name: The table whose columns are profiled.
             schema: The dataset, or a ``project.dataset`` pair. Required.
             columns: Every column of the table, in the order the profile's
                 slots are projected.
             opaque_columns: The subset of *columns* whose declared type the
                 aggregates cannot read. Their distinct count and bounds are
-                rendered as ``NULL``.
+                formatted as ``NULL``.
         """
         super().__init__(
             dialect, table_name=table_name, schema=schema, columns=columns
@@ -609,7 +609,7 @@ class BigQueryColumnDataProfileQueryStatement(ColumnDataProfileQueryStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_column_data_profile_query_statement"
 
     def __repr__(self) -> str:

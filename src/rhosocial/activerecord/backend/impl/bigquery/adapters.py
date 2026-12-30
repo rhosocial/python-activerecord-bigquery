@@ -397,7 +397,7 @@ class BigQueryRangeAdapter(RangeAdapterBase):
 
 
 def _bq_literal_endpoint(value: Any) -> str:
-    """Render one BigQuery RANGE literal endpoint (``UNBOUNDED`` for ``None``)."""
+    """Format one BigQuery RANGE literal endpoint (``UNBOUNDED`` for ``None``)."""
     if value is None:
         return "UNBOUNDED"
     if isinstance(value, datetime.datetime):

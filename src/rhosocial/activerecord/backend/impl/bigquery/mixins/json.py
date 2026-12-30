@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/mixins/json.py
-"""BigQuery's JSON domain: whether JSON operations exist and how they render.
+"""BigQuery's JSON domain: whether JSON operations exist and how they format.
 
 Two questions live here. The native ``JSON`` *type* is the data-type domain's
 answer (``mixins/data_type.py``); this module owns the *operations* over a
@@ -52,7 +52,7 @@ class BigQueryJSONOperationsMixin:
         return True
 
     def format_json_function_expression(self, expr) -> Tuple[str, tuple]:
-        """Render a JSON path with JSON_QUERY / JSON_VALUE.
+        """Format a JSON path with JSON_QUERY / JSON_VALUE.
 
         The core default emits JSON_EXTRACT and JSON_UNQUOTE, and BigQuery has
         neither — it spells them JSON_QUERY and JSON_VALUE. `->` asks for a
@@ -79,7 +79,7 @@ class BigQueryJSONOperationsMixin:
 
 
 def _jsonpath_literal(dialect, path: str) -> str:
-    """Render a jsonpath as a bound-parameter-free SQL string literal.
+    """Format a jsonpath as a bound-parameter-free SQL string literal.
 
     BigQuery's JSON functions take the path as a literal, and the shared form
     already is one: ``$.a.b`` needs no rewriting, only quoting and escaping,

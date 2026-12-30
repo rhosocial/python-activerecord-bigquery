@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/_scan.py
-"""Character scanning for the two texts this backend reads rather than renders.
+"""Character scanning for the two texts this backend reads rather than formats.
 
 Two pieces of this backend recognise text a caller wrote: the introspection
 type parser reads back a declared column type, and the partition mixin
@@ -94,7 +94,7 @@ class Scanner:
         """Consume a bare or backtick-quoted identifier, or nothing.
 
         The text is returned as it was written, backticks included: the caller
-        that renders a cluster column appends it unchanged, so the quoting is
+        that formats a cluster column appends it unchanged, so the quoting is
         part of the spelling, not decoration to be stripped.
         """
         self.skip_space()

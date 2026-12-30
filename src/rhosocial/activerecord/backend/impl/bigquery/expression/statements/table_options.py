@@ -8,14 +8,14 @@ GoogleSQL syntax (BigQuery Standard SQL DDL reference)::
 The ``table_name`` is a core
 :class:`~rhosocial.activerecord.backend.expression.objects.Table`: the dataset
 rides in its ``schema_name`` slot and the project in its ``catalog_name`` slot.
-One object, rendered by its own ``format_table_object``, is the only thing that
+One object, formatted by its own ``format_table_object``, is the only thing that
 turns those slots into SQL, so a qualified table cannot reach one option
 statement and miss the other.
 
 Nothing here validates. Per the backend's node contract these constructors only
 collect parameters; the dialect mixin owns the option-name catalogue, the value
 shapes, the capability checks and every refusal. In particular no SQL string is
-built here -- there is no place to hide an unescaped value or a bind parameter.
+created here -- there is no place to hide an unescaped value or a bind parameter.
 
 Options representation
 ----------------------
@@ -41,7 +41,7 @@ production (nor any other ``UNSET OPTIONS`` statement). Clearing an option is
 documented as ``SET OPTIONS(option_name = NULL)``, which the SET node supports
 by passing ``None`` as a value. An ``UNSET OPTIONS`` node or probe must **not**
 be added from task briefs or third-party summaries: SQL the server may reject
-is never rendered and an unverified capability is never advertised.
+is never formatted and an unverified capability is never advertised.
 """
 from typing import Any, TYPE_CHECKING
 
@@ -82,5 +82,5 @@ class BigQueryAlterTableSetOptionsStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_alter_table_set_options_statement"

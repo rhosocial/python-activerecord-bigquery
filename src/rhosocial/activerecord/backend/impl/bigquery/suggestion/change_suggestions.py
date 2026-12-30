@@ -14,7 +14,7 @@ frozen answer carrying ``status`` / ``state``, the ordered chain, a typed
 change is answered ``satisfied/absent`` -- never refused. A refusal reports,
 per property the request carries, why that property cannot be honoured, and
 names the alternatives BigQuery does offer by their kind, since what the
-renderer spells for each kind is the renderer's business; the wording that says
+formatter spells for each kind is the formatter's business; the wording that says
 how to use the kind stays in ``reason``.
 
 Source of the grammar quoted below (transcribed and verified by the existing
@@ -24,14 +24,14 @@ capability modules and tests, not re-measured here):
 * Column reorder: ``ALTER TABLE`` has ADD COLUMN / DROP COLUMN / ALTER COLUMN /
   RENAME COLUMN / SET OPTIONS actions, and ``column_schema`` has no position
   marker (no FIRST / AFTER / BEFORE). Column order is fixed at CREATE time and
-  cannot be changed by a statement this dialect can render, so reorder is
+  cannot be changed by a statement this dialect can format, so reorder is
   explicitly unsupported.
 * Table constraint change: the only constraint lifecycle statements are
   ``ALTER TABLE ... ADD [CONSTRAINT [IF NOT EXISTS] name] FOREIGN KEY ... NOT
   ENFORCED`` and ``ALTER TABLE ... DROP CONSTRAINT [IF EXISTS] name``. Only a
   table-level foreign key is nameable, so only a named foreign key can be
   added or dropped. The existing ``AlterTableStatement``,
-  ``AddTableConstraintAction`` and ``DropTableConstraintAction`` nodes render
+  ``AddTableConstraintAction`` and ``DropTableConstraintAction`` nodes format
   exactly those two statements; every other kind is unsupported.
 * Table index change: the reference has CREATE SEARCH INDEX / DROP SEARCH INDEX
   / ALTER SEARCH INDEX (and preview AI INDEX), but no plain CREATE INDEX or
@@ -99,7 +99,7 @@ def _signature(value: Any) -> Any:
     ``BaseExpression`` has no value equality, so two separately constructed
     constraints have to be compared through their declared parameters. Nested
     expressions are expanded the same way, which keeps the comparison tied to
-    the nodes' own data rather than to their identity or to rendered SQL.
+    the nodes' own data rather than to their identity or to formatted SQL.
     """
     if isinstance(value, BaseExpression):
         items = tuple(sorted((str(k), _signature(v)) for k, v in value.get_params().items()))
@@ -301,7 +301,7 @@ class BigQueryTableConstraintChangeSuggestionMixin:
                 alternatives=(ChangePointFallback.SUPPLY_FIELD,),
             )
         # NOT ENFORCED is inside the ADD production. Adding a constraint
-        # without that marker would render SQL the grammar does not accept.
+        # without that marker would format SQL the grammar does not accept.
         if any(item.enforced or not item.not_enforced for item in new):
             return _refuse(
                 request,

@@ -96,7 +96,7 @@ foreign key constraints from a table."*  ``IF EXISTS`` is optional on ``DROP``
 and ``IF NOT EXISTS`` is optional on ``ADD``.  Both statements address a
 constraint by **name**, and the ``DROP`` production has no per-kind spelling --
 no ``DROP PRIMARY KEY`` or ``DROP FOREIGN KEY (<cols>)`` -- which is why a
-declaration-only drop is refused here rather than rendered
+declaration-only drop is refused here rather than formatted
 (:meth:`BigQueryConstraintMixin.supports_drop_constraint_by_kind`).
 
 So BigQuery's whole constraint capability is one notch: **CREATE** admits only
@@ -104,7 +104,7 @@ primary keys and foreign keys, **ALTER** admits only foreign keys, and all of
 them are unenforced.  That is narrower than every other backend measured this
 session.
 
-What the switches answer, and what the render path narrows
+What the switches answer, and what the format path narrows
 ---------------------------------------------------------
 Two questions are separate and this backend answers them in two places, which
 is why the values below are not the whole story:
@@ -113,7 +113,7 @@ is why the values below are not the whole story:
   clause at all" -- with no kind and no version.  They take ``(self)`` and
   nothing else.
 * **The kind question** -- "which constraints may carry the clause" -- belongs
-  to the render path, because only a formatter can see the branch.  BigQuery's
+  to the format path, because only a formatter can see the branch.  BigQuery's
   answer is the narrowest in the family: enforcement rides a primary key or a
   foreign key and nothing else, and the two kinds that do not exist here
   (``CHECK``, ``UNIQUE``) are refused by :meth:`_require_bigquery_table_kind`
@@ -121,7 +121,7 @@ is why the values below are not the whole story:
 
 Still gaps a switch cannot close (recorded, not worked around)
 --------------------------------------------------------------
-These are **render-path** problems that remain after the narrowing above.  Each
+These are **format-path** problems that remain after the narrowing above.  Each
 is named here so the next reader does not mistake the pins for working
 behaviour:
 
@@ -137,10 +137,10 @@ behaviour:
   *wrong* spelling but cannot add the right one.
 * **The explicit ``NULL`` column modifier is unguarded.**  ``column_schema`` has
   ``[NOT NULL]`` and says the *absence* of it means NULLABLE mode; there is no
-  ``NULL`` token to write.  Core renders ``" NULL"`` with no probe at all (it
+  ``NULL`` token to write.  Core formats ``" NULL"`` with no probe at all (it
   treats an explicitly nullable column as belonging to every grammar), so that
   spelling needs a gate this backend cannot supply without a core change.
-* **``ADD CONSTRAINT`` renders the wrong shape for a foreign key.**  Core emits
+* **``ADD CONSTRAINT`` formats the wrong shape for a foreign key.**  Core emits
   ``ADD FOREIGN KEY (a) REFERENCES b(id)``; BigQuery's grammar accepts exactly
   that head (``ADD`` with no ``CONSTRAINT`` keyword), but the trailing
   ``NOT ENFORCED`` is missing, per the first bullet.
@@ -158,7 +158,7 @@ them.  They are the names from
 ``.claude/plan/2026-10-11/bigquery-constraint-coverage.md`` and they are
 declared here so the grammar answer is written down in one place next to its
 evidence, **on the understanding that core S3 may rename or absorb them**.  The
-flat switches below are the ones core's renderers actually consult today; the
+flat switches below are the ones core's formatters actually consult today; the
 two groups are kept apart deliberately, and every docstring says which it is.
 """
 
@@ -207,7 +207,7 @@ class BigQueryConstraintMixin:
     #
     # Two kinds, neither nameable, both forced to NOT ENFORCED.  The four
     # ``False`` values below are the corrections: core defaults every one of
-    # these questions to ``True``, which on this backend means rendering
+    # these questions to ``True``, which on this backend means formatting
     # ``CHECK (...)``, ``UNIQUE`` or ``CONSTRAINT <name>`` into a column
     # definition that BigQuery's parser rejects.
     # ------------------------------------------------------------------
@@ -286,7 +286,7 @@ class BigQueryConstraintMixin:
 
         Declared locally because core defaults this to ``True`` and core's
         ``format_column_unique_constraint`` consults *this* probe for the
-        ``ColumnUniqueConstraint`` branch -- so the inherited ``True`` renders
+        ``ColumnUniqueConstraint`` branch -- so the inherited ``True`` formats
         a bare `` UNIQUE`` on a BigQuery column.  With ``False`` the caller is
         refused by name.
 
@@ -344,7 +344,7 @@ class BigQueryConstraintMixin:
         supports unenforced primary keys."*
 
         This is why the value is ``True`` rather than "n/a": the marker is not
-        optional, it is compulsory.  A renderer that could not emit it could
+        optional, it is compulsory.  A formatter that could not emit it could
         never produce a valid BigQuery primary key at all.
 
         Name note: per-kind enforcement probes are a core S3 question; core
@@ -362,7 +362,7 @@ class BigQueryConstraintMixin:
 
         Same reasoning as :meth:`supports_column_enforced_primary_key_constraint`
         -- the token is compulsory, so the capability is ``True`` and what is
-        missing is a renderer that emits it (see the module docstring's known
+        missing is a formatter that emits it (see the module docstring's known
         gaps).
 
         Name note: per-kind enforcement probes are a core S3 question.
@@ -480,12 +480,12 @@ class BigQueryConstraintMixin:
         reason, and having one ``True`` and one ``False`` would misrepresent
         the engine in whichever direction it went.
 
-        Load-bearing on the render path: core's ``format_table_constraint``
+        Load-bearing on the format path: core's ``format_table_constraint``
         dispatches by branch and consults no per-kind probe (only ``EXCLUDE``
         is gated there), so this ``False`` would not by itself refuse anything.
         The refusal is this dialect's own: ``format_table_constraint`` calls
         :meth:`_require_bigquery_table_kind` before the ``CONSTRAINT <name>``
-        prefix is rendered, and a table-level CHECK is refused by name.
+        prefix is formatted, and a table-level CHECK is refused by name.
 
         文档（待云验）: grammar-only, not server-verified.
         """
@@ -505,7 +505,7 @@ class BigQueryConstraintMixin:
         place too -- this dialect's ``format_table_constraint`` calls
         :meth:`_require_bigquery_table_kind`, because core gates no per-kind
         table switch.  This backend's own DDL fixtures already state the
-        consequence in prose -- ``tests/providers/fixtures`` builds every
+        consequence in prose -- ``tests/providers/fixtures`` creates every
         scenario without a ``UNIQUE`` clause and without foreign keys -- which
         is only true because of this ``False``.
 
@@ -620,7 +620,7 @@ class BigQueryConstraintMixin:
 
         Declared locally because this switch is one of the few *table*-level
         probes core's ``format_table_constraint`` actually gates on -- it is the
-        only kind there whose absence refuses by name instead of rendering.  So
+        only kind there whose absence refuses by name instead of formatting.  So
         the ``False`` is load-bearing in a way the neighbouring kind switches
         are not, and it must not be left to an inherited default.
 
@@ -633,7 +633,7 @@ class BigQueryConstraintMixin:
         return False
 
     # ------------------------------------------------------------------
-    # Flat kind switches -- the probes core's renderers actually consult
+    # Flat kind switches -- the probes core's formatters actually consult
     # today.
     #
     # Read this section next to the two above: those describe the grammar's
@@ -651,7 +651,7 @@ class BigQueryConstraintMixin:
         **What this ``True`` does not cover is the mandatory marker.**  The
         probe answers "may a primary key be spelled at all", which is ``True``
         on both levels.  Whether the compulsory ``NOT ENFORCED`` is actually
-        printed is a separate matter core decides at render time: it emits the
+        printed is a separate matter core decides at format time: it emits the
         token only when a caller asks for it, so a caller that omits the flag
         gets a bare ``PRIMARY KEY`` -- a shape the grammar does not have.  That
         gap is recorded in the module docstring rather than worked around here,
@@ -697,7 +697,7 @@ class BigQueryConstraintMixin:
         :meth:`supports_table_check_constraint`).
 
         Before this declaration the backend inherited core's ``True``, which
-        made core's ``format_column_check_constraint`` render `` CHECK
+        made core's ``format_column_check_constraint`` format `` CHECK
         (<predicate>)`` into a BigQuery column definition.  ``False`` now makes
         that path raise ``UnsupportedFeatureError`` naming "CHECK column
         constraint" instead.
@@ -723,7 +723,7 @@ class BigQueryConstraintMixin:
         The load-bearing detail is *where* core reads this probe:
         ``format_column_unique_constraint`` pairs the ``ColumnUniqueConstraint``
         branch with ``self.supports_unique_constraint`` and raises when it
-        answers ``False``.  So the inherited ``True`` was rendering a bare
+        answers ``False``.  So the inherited ``True`` was formatting a bare
         `` UNIQUE`` on BigQuery columns, and this ``False`` turns that into a
         refusal by name.  See :meth:`supports_column_unique_constraint` for the
         level breakdown.
@@ -750,7 +750,7 @@ class BigQueryConstraintMixin:
           you spell nullable; there is no ``NULL`` token to write.
         * **it comes AFTER the ``DEFAULT`` / identity group.**  On most backends
           ``NOT NULL`` precedes ``DEFAULT``; here the order is fixed the other
-          way, and the render path has to honour it.  See the ordering note on
+          way, and the format path has to honour it.  See the ordering note on
           the class body of
           :class:`~rhosocial.activerecord.backend.impl.bigquery.mixins.ddl_column.BigQueryDDLColumnMixin`.
 
@@ -789,7 +789,7 @@ class BigQueryConstraintMixin:
         on it (the page is explicit that the keys are unenforced), so there is
         no cascade to ask for.
 
-        Changed from core's ``True``.  The switch core's renderer consults for
+        Changed from core's ``True``.  The switch core's formatter consults for
         this clause is the pair below; this one is the flat declaration of the
         same fact, pinned locally so the two cannot disagree by accident.
 
@@ -829,7 +829,7 @@ class BigQueryConstraintMixin:
         reach it.  Core's ``ConstraintMixin`` answers ``True`` for this
         question, and ``format_references_clause`` raises
         ``UnsupportedFeatureError`` only when the probe declines, so the
-        inherited value would render ``MATCH FULL`` onto a BigQuery reference.
+        inherited value would format ``MATCH FULL`` onto a BigQuery reference.
 
         Distinct from MySQL's trap, which is worth not conflating: MySQL
         *accepts* ``MATCH FULL`` and silently discards it, which is why it has
@@ -849,7 +849,7 @@ class BigQueryConstraintMixin:
 
         Core's ``ConstraintMixin`` answers ``True``, and
         ``format_references_clause`` consults it whenever any of the four
-        deferral flags is set -- so the inherited value renders `` DEFERRABLE``
+        deferral flags is set -- so the inherited value formats `` DEFERRABLE``
         / `` INITIALLY DEFERRED`` onto a BigQuery reference clause.
 
         Changed from core's ``True``.
@@ -891,7 +891,7 @@ class BigQueryConstraintMixin:
 
         **The probe takes no kind, by the round's protocol** (rule 1): a probe
         answers whether the clause family exists on this dialect, and nothing
-        else.  Which constraints may carry it is the render path's question,
+        else.  Which constraints may carry it is the format path's question,
         and BigQuery's answer is the narrow one: PK and FK only, expressed by
         :meth:`_require_bigquery_enforcement`, called from the dialect's own
         ``format_column_constraint`` and ``format_table_constraint``.  The
@@ -939,7 +939,7 @@ class BigQueryConstraintMixin:
         return False
 
     # ------------------------------------------------------------------
-    # The render path: kind narrowing and the trait's own gate.
+    # The format path: kind narrowing and the trait's own gate.
     #
     # These three are the seam S3 asks for.  The probes above answer the
     # grammar question with no kind; the branch class is the only thing that
@@ -947,7 +947,7 @@ class BigQueryConstraintMixin:
     # formatters the dialect owns -- no private *formatter* is added (the
     # ``_`` helpers are called from public formatters, per the ten rules), and
     # the branches whose absence is expressible (CHECK, UNIQUE) are refused by
-    # name here rather than rendered into SQL the parser rejects.
+    # name here rather than formatted into SQL the parser rejects.
     # ------------------------------------------------------------------
 
     #: Branch class -> the SQL spelling used in a refusal message. The spelling
@@ -1022,7 +1022,7 @@ class BigQueryConstraintMixin:
         so a table-level ``CHECK`` or ``UNIQUE`` cannot be written.  Core's
         ``format_table_constraint`` dispatches by branch and consults no
         per-kind probe, which is why the refusal is this dialect's own -- and
-        why it happens before the name prefix is rendered.
+        why it happens before the name prefix is formatted.
 
         Raises:
             UnsupportedFeatureError: for a table-level CHECK or UNIQUE.
@@ -1248,7 +1248,7 @@ class BigQueryConstraintMixin:
         Declared locally rather than left to core's ``ConstraintMixin``
         default, because the name-only formatter consults this probe to decide
         whether a declaration-only ``DropTableConstraintAction`` is refused: a
-        moved core default must not be able to turn that refusal into a render.
+        moved core default must not be able to turn that refusal into a format.
 
         文档（待云验）: grammar-only, not server-verified.
         """
@@ -1350,12 +1350,12 @@ class BigQueryConstraintMixin:
     #
     # These two *are* consulted by core's ``format_references_clause``, which
     # makes them the switches that actually stop a referential action from
-    # being rendered.  Both default to ``True`` in core; both change to
+    # being formatted.  Both default to ``True`` in core; both change to
     # ``False`` here.
     # ------------------------------------------------------------------
 
     def supports_foreign_key_on_delete(self) -> bool:
-        """False -- and this is the probe that stops ``ON DELETE`` being rendered.
+        """False -- and this is the probe that stops ``ON DELETE`` being formatted.
 
         Official grammar::
 
@@ -1366,7 +1366,7 @@ class BigQueryConstraintMixin:
         consults ``supports_foreign_key_on_delete()`` and raises
         ``UnsupportedFeatureError(self.name, "FOREIGN KEY ON DELETE")`` when it
         declines.  ``DDLColumnMixin`` defaults it to ``True``, so the inherited
-        value rendered `` ON DELETE CASCADE`` onto a BigQuery reference clause.
+        value formatted `` ON DELETE CASCADE`` onto a BigQuery reference clause.
 
         Note the difference from the flat
         :meth:`supports_fk_on_delete` above, which states the same fact for the
@@ -1378,7 +1378,7 @@ class BigQueryConstraintMixin:
         return False
 
     def supports_foreign_key_on_update(self) -> bool:
-        """False -- the gate that stops ``ON UPDATE`` being rendered.
+        """False -- the gate that stops ``ON UPDATE`` being formatted.
 
         Official grammar::
 
@@ -1395,7 +1395,7 @@ class BigQueryConstraintMixin:
         return False
 
     # ------------------------------------------------------------------
-    # The render-path narrowing (S3): the public formatters core dispatches to.
+    # The format-path narrowing (S3): the public formatters core dispatches to.
     #
     # The probes above answer "does the clause exist" and take no kind.  The
     # kind is the branch class -- the only thing that can name it -- so the
@@ -1405,17 +1405,17 @@ class BigQueryConstraintMixin:
     # ------------------------------------------------------------------
 
     def format_column_constraint(self, expr: "ColumnConstraint") -> "Tuple[str, tuple]":
-        """Render a column constraint, enforcing BigQuery's narrow marker rule.
+        """Format a column constraint, enforcing BigQuery's narrow marker rule.
 
         ``column_schema`` writes ``NOT ENFORCED`` into the two branches it
         has, so the dialect must accept the marker -- but it has no ``ENFORCED``
         token and no third kind to put it on.  Core consults no per-kind probe
-        on this path (the S3 production-level trait renderer asks only
+        on this path (the S3 production-level trait formatter asks only
         ``supports_constraint_enforced``), so the narrowing is here, before the
-        prefix and the branch are rendered: a request the grammar cannot spell
+        prefix and the branch are formatted: a request the grammar cannot spell
         is refused by name instead of being written into SQL the parser rejects.
 
-        Delegation to :meth:`format_constraint_branch` / the core renderer is
+        Delegation to :meth:`format_constraint_branch` / the core formatter is
         what a request the grammar *can* spell takes.
 
         Raises:
@@ -1426,7 +1426,7 @@ class BigQueryConstraintMixin:
         return super().format_column_constraint(expr)
 
     def format_table_constraint(self, expr: "TableConstraint") -> "Tuple[str, tuple]":
-        """Render a table constraint, narrowing to the kinds BigQuery can spell.
+        """Format a table constraint, narrowing to the kinds BigQuery can spell.
 
         ``constraint_definition`` admits a bare primary key and a (possibly
         named) foreign key; ``CHECK`` and ``UNIQUE`` cannot be written at this
@@ -1441,7 +1441,7 @@ class BigQueryConstraintMixin:
         table is one) states a unique triple as part of its portable shape;
         refusing it would make the *whole* ``CREATE TABLE`` unavailable for a
         clause BigQuery could not honour even if it were written.  The empty
-        fragment is how the core ``CREATE TABLE`` renderer is told to omit one
+        fragment is how the core ``CREATE TABLE`` formatter is told to omit one
         constraint: it appends only non-empty fragments.  The trade-off is
         explicit -- a caller that relies on uniqueness for correctness is
         relying on behaviour this backend does not provide.
@@ -1465,14 +1465,14 @@ class BigQueryConstraintMixin:
         return super().format_table_constraint(expr)
 
     def format_add_table_constraint_action(self, expr: "AddTableConstraintAction") -> "Tuple[str, tuple]":
-        """Render ``ALTER TABLE ... ADD`` for the one kind BigQuery can add.
+        """Format ``ALTER TABLE ... ADD`` for the one kind BigQuery can add.
 
         BigQuery's only ADD-CONSTRAINT form is
         ``ADD [CONSTRAINT [IF NOT EXISTS] constraint_name] FOREIGN KEY (...)
         REFERENCES ... (...) NOT ENFORCED``.  It cannot add a primary key,
         CHECK, or UNIQUE.  The ``NOT ENFORCED`` token is mandatory in the
         grammar, so a foreign key declared without ``not_enforced=True`` is
-        refused rather than rendered as invalid SQL.
+        refused rather than formatted as invalid SQL.
 
         Raises:
             UnsupportedFeatureError: when the constraint is not a foreign key,
@@ -1504,7 +1504,7 @@ class BigQueryConstraintMixin:
         return f"ADD {constraint_sql}", tuple(params)
 
     def format_drop_table_constraint_action(self, expr: "DropTableConstraintAction") -> "Tuple[str, tuple]":
-        """Render ``ALTER TABLE ... DROP CONSTRAINT`` for a named constraint.
+        """Format ``ALTER TABLE ... DROP CONSTRAINT`` for a named constraint.
 
         BigQuery's only constraint-removal form is
         ``DROP CONSTRAINT [IF EXISTS] constraint_name``.  It reaches only named

@@ -17,7 +17,7 @@ so every spelling carries an explicit ``ALL`` or ``DISTINCT``. A bare
 SQL-standard ``UNION`` means ``UNION DISTINCT``, and the qualifier is what
 tells ``union`` from ``union_all``; without it the reader and the server would
 disagree about which one was meant. ``INTERSECT ALL`` / ``EXCEPT ALL`` have no
-word at all, so the request cannot be built -- the closed word set is the
+word at all, so the request cannot be created -- the closed word set is the
 refusal.
 
 Operands may be parenthesised (that is the grammar's grouping form, and it is
@@ -27,7 +27,7 @@ Result-level ``ORDER BY`` / ``LIMIT`` is left at the conservative default: the
 supported route in this layer is to wrap the compound in a ``Subquery``
 (``Subquery(dialect, compound, alias=...)``), which carries the clause outside
 the compound. A per-arm trailing clause is refused by name rather than
-rendered as if it shaped the whole compound.
+formatted as if it shaped the whole compound.
 """
 from typing import TYPE_CHECKING
 

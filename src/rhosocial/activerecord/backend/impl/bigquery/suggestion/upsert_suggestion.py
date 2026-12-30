@@ -11,7 +11,7 @@ different alternative.
 A refusal is a value here, never an exception: this module answers what the
 dialect can do (nothing, on the INSERT side), and the model layer decides what
 to raise from that answer. Neither reason mentions a mechanism, because the
-``MERGE`` spelling is the renderer's business, not this value's.
+``MERGE`` spelling is the formatter's business, not this value's.
 """
 
 from rhosocial.activerecord.backend.suggestion.definitions import (

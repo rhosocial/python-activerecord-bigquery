@@ -87,7 +87,7 @@ class BigQueryMaterializedViewMixin:
         ``PARTITION BY``, ``CLUSTER BY`` or ``OPTIONS(...)`` field, and this
         grammar has no clause for the ones it does declare beyond the view and
         its query — so the clauses it cannot express are refused and the rest
-        renders.
+        formats.
 
         Args:
             expr: The core create statement, carrying the view it acts on.
@@ -97,7 +97,7 @@ class BigQueryMaterializedViewMixin:
 
         Raises:
             TypeError: ``expr.view`` is not a MaterializedView. Another object
-                kind would have had its own name rendered as the view's, and the
+                kind would have had its own name formatted as the view's, and the
                 statement would still be well-formed SQL.
             UnsupportedFeatureError: for clauses BigQuery does not have.
         """
@@ -297,7 +297,7 @@ class BigQueryMaterializedViewMixin:
         """The DROP statement both kinds share.
 
         BigQuery's grammar has neither qualifier, so a node that carries one is
-        refused rather than rendered. The BigQuery node refuses both at
+        refused rather than formatted. The BigQuery node refuses both at
         construction; the core node can still arrive carrying them, and this is
         where that is answered.
         """
@@ -316,10 +316,10 @@ class BigQueryMaterializedViewMixin:
         """Refuse a statement whose target is not a materialized view.
 
         Every one of these entries is reached by name -- a view's
-        ``format_method`` says which entry renders it -- so nothing about the
+        ``format_method`` says which entry formats it -- so nothing about the
         dispatch tells them whether the object they were handed is the kind the
         statement acts on. Left unchecked, ``CreateMaterializedViewStatement``
-        given a ``Table`` renders ``CREATE MATERIALIZED VIEW`orders` ...``: the
+        given a ``Table`` formats ``CREATE MATERIALIZED VIEW`orders` ...``: the
         object's own ``format_table_object`` produces valid SQL, so the result
         is a well-formed statement about the wrong object and nothing says so.
 
@@ -336,7 +336,7 @@ class BigQueryMaterializedViewMixin:
     def _materialized_view_name_sql(self, expr: Any) -> str:
         """The one place a materialized view's own name becomes SQL.
 
-        The statement holds the object, and the object renders itself through
+        The statement holds the object, and the object formats itself through
         ``format_materialized_view_object``. ``CREATE``, ``DROP`` and
         ``ALTER ... SET OPTIONS`` all read that one object, so a qualified form
         cannot reach one statement and miss the next.

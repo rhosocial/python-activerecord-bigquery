@@ -16,9 +16,9 @@ Notes:
     * A policy name is unique per table and follows the same identifier rules
       as other table-scoped objects.
     * ``GRANT TO`` takes a list of grantees (strings such as user/group/service
-      account principals) as rendered by the caller; this node accepts the raw
+      account principals) as formatted by the caller; this node accepts the raw
       grantee strings and quotes them as string literals.
-    * ``filter_expression`` is rendered verbatim as SQL (a trusted SQL
+    * ``filter_expression`` is formatted verbatim as SQL (a trusted SQL
       fragment supplied by the caller) because it is a boolean expression,
       not a bind parameter.
 

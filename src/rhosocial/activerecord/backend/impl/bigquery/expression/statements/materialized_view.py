@@ -77,7 +77,7 @@ class BigQueryCreateMaterializedViewStatement(CreateMaterializedViewStatement):
         query: defining query expression.
         or_replace: emit ``OR REPLACE`` (mutually exclusive with ``if_not_exists``).
         if_not_exists: emit ``IF NOT EXISTS``.
-        partition_by: partition expression, rendered verbatim.
+        partition_by: partition expression, formatted verbatim.
         cluster_by: clustering column list.
         options: ``OPTIONS(...)`` entries, validated against
             :class:`~..materialized_view_options.BigQueryMaterializedViewOption`.
@@ -131,7 +131,7 @@ class BigQueryCreateMaterializedViewStatement(CreateMaterializedViewStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_create_materialized_view_statement"
 
 
@@ -164,7 +164,7 @@ class BigQueryDropMaterializedViewStatement(DropMaterializedViewStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_drop_materialized_view_statement"
 
 
@@ -198,7 +198,7 @@ class BigQueryAlterMaterializedViewSetOptionsStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_alter_materialized_view_set_options_statement"
 
 
@@ -245,5 +245,5 @@ class BigQueryCreateMaterializedViewReplicaStatement(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_create_materialized_view_replica_statement"

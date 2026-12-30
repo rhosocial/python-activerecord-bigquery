@@ -2,8 +2,8 @@
 """BigQuery's partition add suggestion.
 
 BigQuery has no ``ADD PARTITION`` statement: a partition exists only once rows
-carrying its key land in it, so the closest operation is the table build that
-declares the partitioning in the first place.
+carrying its key land in it, so the closest operation is the ``CREATE TABLE``
+that declares the partitioning in the first place.
 """
 
 from __future__ import annotations

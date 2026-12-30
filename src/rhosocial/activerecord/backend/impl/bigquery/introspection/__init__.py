@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/introspection/__init__.py
-"""BigQuery introspection: statements are built in the expression layer,
+"""BigQuery introspection: statements are created in the expression layer,
 executed by the executors here, and parsed by the introspectors here."""
 
 from .executor import (

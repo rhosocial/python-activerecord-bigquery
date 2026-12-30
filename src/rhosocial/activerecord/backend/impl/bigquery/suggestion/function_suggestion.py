@@ -4,7 +4,7 @@
 Both answers are one decision each:
 
 * :meth:`suggest_functions` publishes the set of function names this dialect
-  renders, and explains every name a request asks about;
+  formats, and explains every name a request asks about;
 * :meth:`suggest_string_concatenation` answers how text operands are joined.
   BigQuery does not accept ``||`` as concatenation at all, so ``CONCAT`` is the
   only mechanism and a caller asking for the operator is refused (strict) or
@@ -64,9 +64,9 @@ class BigQueryFunctionSuggestionMixin:
     def suggest_functions(
         self, request: FunctionRequest = _DEFAULT_FUNCTION_REQUEST
     ) -> FunctionSuggestion:
-        """Return the SQL function catalogue this dialect renders.
+        """Return the SQL function catalogue this dialect formats.
 
-        BigQuery has no functions module of its own: it renders with the core
+        BigQuery has no functions module of its own: it formats with the core
         factories and spells them its own way. So the honest answer is the core
         set, less the ones BigQuery spells differently and plus the JSON
         functions declared on ``mixins/json.py`` (read off the instance, so the

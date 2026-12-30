@@ -97,14 +97,14 @@ Python enum is stored rather than refused -- the enum guarantee the protocol's
 than narrowed: it is a fact about what the schema enforces, not about which
 operations the value column carries.
 
-Two rendering facts recorded here and **not** acted on, because rendering is
+Two formatting facts recorded here and **not** acted on, because formatting is
 Phase 2b's:
 
 * ``LENGTH`` is one name for two things on this backend -- characters on
   ``STRING`` (``CHAR_LENGTH`` is the explicit spelling) and bytes on ``BYTES``
   (``BYTE_LENGTH``) -- so a length operation must say which it means.
 * ``NUMERIC`` and ``FLOAT64`` do not implicitly mix in arithmetic; the docs
-  require an explicit cast. That is a rendering obligation on the numeric
+  require an explicit cast. That is a formatting obligation on the numeric
   formatters, not a missing capability, so no operation is narrowed for it.
 """
 from rhosocial.activerecord.backend.suggestion.definitions.column_types import (

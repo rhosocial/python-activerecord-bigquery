@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class BigQueryPredicateMixin:
     """BigQuery's LIKE spelling and ILIKE refusal."""
 
-    #: A container: the LIKE renderer answers no capability question of its own;
+    #: A container: the LIKE formatter answers no capability question of its own;
     #: the ILIKE answer is its own separate group.
     __capability_kind__ = "container"
 
@@ -28,8 +28,8 @@ class BigQueryPredicateMixin:
         keyword is written here. Two of the three words are BigQuery's:
         ``LIKE`` and ``NOT LIKE``. The third is not -- GoogleSQL has no
         ``ILIKE`` operator, and the portable case-insensitive answer is a
-        ``LOWER()`` comparison -- so rendering it would hand the server a
-        keyword it rejects, from a node the caller built, with nothing on the
+        ``LOWER()`` comparison -- so formatting it would hand the server a
+        keyword it rejects, from a node the caller created, with nothing on the
         way saying so (a spelling the engine lacks is refused, not silently
         written).
 

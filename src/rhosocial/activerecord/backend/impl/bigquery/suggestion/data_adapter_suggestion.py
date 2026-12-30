@@ -55,7 +55,7 @@ class BigQueryDataAdapterSuggestionMixin:
         # (python type, preferred driver-side type)
         # list prefers the native ARRAY transport: the client binds a Python list
         # for ``ARRAY<T>`` columns and returns one, which is the carrier the
-        # shared suite declares where the dialect renders ARRAY.  dict prefers
+        # shared suite declares where the dialect formats ARRAY.  dict prefers
         # the JSON string transport, because JSON columns are STRING/JSON and
         # the emulator-backed testbed does not exercise native STRUCT bindings.
         type_mappings = [

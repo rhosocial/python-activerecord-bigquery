@@ -9,7 +9,7 @@ project is reachable.
 
 The table-lifecycle section prints, for one CREATE and one DROP:
 
-* every step's role, target and rendered SQL, in execution order;
+* every step's role, target and formatted SQL, in execution order;
 * the failure policy and the non-blocking advisories (BigQuery DDL is a job,
   not a table transaction, so a multi-step chain warns instead of promising a
   rollback);
@@ -60,7 +60,7 @@ from rhosocial.activerecord.backend.suggestion import (
 
 from rhosocial.activerecord.backend.impl.bigquery.dialect import BigQueryDialect
 
-#: The table every offline plan is built for.
+#: The table every offline plan is created for.
 TABLE = "events"
 
 
@@ -73,7 +73,7 @@ def _table(dialect) -> Table:
 
 
 def _sql(statement) -> str:
-    """Render one expression and show its parameters only when it has any."""
+    """Format one expression and show its parameters only when it has any."""
     text, params = statement.to_sql()
     return text if not params else f"{text}  -- params={tuple(params)}"
 

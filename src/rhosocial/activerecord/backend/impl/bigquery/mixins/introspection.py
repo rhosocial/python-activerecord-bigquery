@@ -2,7 +2,7 @@
 """BigQueryIntrospectionMixin -- how the dialect spells metadata questions.
 
 This mixin is the dialect half of introspection: it declares what BigQuery
-can answer (``supports_*``) and renders the statement objects from
+can answer (``supports_*``) and formats the statement objects from
 :mod:`...expression.introspection` into
 ``project.dataset.INFORMATION_SCHEMA.<view>`` queries. The backend half --
 executing them and parsing the rows -- lives in
@@ -15,7 +15,7 @@ from expression nodes -- a
 over a
 :class:`~rhosocial.activerecord.backend.expression.objects.Table` for the
 ``FROM``, :class:`~rhosocial.activerecord.backend.expression.column_types.column.Column`
-for the projection and the predicates, and renders it through core's own
+for the projection and the predicates, and formats it through core's own
 ``format_query_statement``. The backtick quoting, the qualifier order and
 the bind marker are therefore this dialect's answer and nobody else's: a
 project ID with a hyphen is quoted the same way a table name is, by
@@ -153,7 +153,7 @@ def _profile_aggregates_are_blind(data_type: Optional[str]) -> bool:
 class BigQueryIntrospectionMixin(IntrospectionMixin):
     """BigQuery's answers to the core introspection questions.
 
-    ``supports_*`` declares them, ``format_*`` renders them. Three questions
+    ``supports_*`` declares them, ``format_*`` formats them. Three questions
     have no answer at all and say so instead of guessing: indexes (BigQuery
     has no index catalogue), foreign keys (the catalog reports *that* one
     exists without naming the referenced relation) and triggers (BigQuery
@@ -162,7 +162,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     """
 
     #: A container: the whole introspection surface (structure, data profile
-    #: and the statement renderers) answers many independent questions.
+    #: and the statement formatters) answers many independent questions.
     __capability_kind__ = "container"
 
     def supports_dataset_introspection(self) -> bool:
@@ -340,7 +340,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 of it.
 
         Returns:
-            The statement. Render it with ``to_sql()``.
+            The statement. Format it with ``to_sql()``.
         """
         return BigQueryColumnDataProfileQueryStatement(
             self,
@@ -370,7 +370,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
 
         The three slots map onto BigQuery's four-level path: the project in
         the object's ``catalog_name``, the dataset in its ``schema_name``,
-        and ``INFORMATION_SCHEMA.<view>`` in the name slot rendered
+        and ``INFORMATION_SCHEMA.<view>`` in the name slot formatted
         unquoted -- ``INFORMATION_SCHEMA`` is a keyword path element rather
         than an identifier a caller chose. A ``None`` project leaves the
         qualifier out, which the documents spell as the default project.
@@ -382,7 +382,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
                 that ``SCHEMATA`` uses.
 
         Returns:
-            The ``Table`` object. Render it with ``to_sql()``.
+            The ``Table`` object. Format it with ``to_sql()``.
         """
         return Table(
             self,
@@ -455,7 +455,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         ``VIEW`` and ``MATERIALIZED_VIEW`` keep the distinction the catalog
         draws. A catalog spelling is passed through unchanged, and a
         spelling this backend does not know resolves to nothing -- which the
-        caller renders as the no-match predicate rather than guessing.
+        caller formats as the no-match predicate rather than guessing.
         """
         if not table_type:
             return ()
@@ -501,7 +501,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_table_list_query_statement(
         self, expr: "BigQueryTableListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the ``TABLES`` question.
+        """Format the ``TABLES`` question.
 
         One of three filters, in this order of authority: an explicit
         ``table_type`` (an ``IN`` over the spellings that type means), then
@@ -553,7 +553,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_column_info_query_statement(
         self, expr: "BigQueryColumnInfoQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the ``COLUMNS`` question for one table.
+        """Format the ``COLUMNS`` question for one table.
 
         The table name is a bind parameter. ``is_hidden`` is selected so
         the parser can drop pseudo columns, whose ``ordinal_position`` the
@@ -589,7 +589,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_index_info_query_statement(
         self, expr: "BigQueryIndexInfoQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the primary-key question as a join over two views.
+        """Format the primary-key question as a join over two views.
 
         ``TABLE_CONSTRAINTS`` filtered to ``PRIMARY KEY`` is joined to
         ``KEY_COLUMN_USAGE`` on the constraint name and the table name --
@@ -683,7 +683,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_view_list_query_statement(
         self, expr: "BigQueryViewListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the ``VIEWS`` question.
+        """Format the ``VIEWS`` question.
 
         ``include_system`` is ignored: every row of this view is a user
         view, so there is no system row for the flag to add or remove. It
@@ -709,7 +709,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_view_info_query_statement(
         self, expr: "BigQueryViewInfoQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render one view's ``VIEWS`` question."""
+        """Format one view's ``VIEWS`` question."""
         query = QueryStatement(
             self,
             select=self._columns(
@@ -733,7 +733,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_routine_list_query_statement(
         self, expr: "BigQueryRoutineListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the ``ROUTINES`` question.
+        """Format the ``ROUTINES`` question.
 
         The projection is the documented column order. ``routine_type``
         distinguishes ``FUNCTION``, ``AGGREGATE FUNCTION``, ``TABLE
@@ -787,7 +787,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_dataset_list_query_statement(
         self, expr: "BigQueryDatasetListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the ``SCHEMATA`` question.
+        """Format the ``SCHEMATA`` question.
 
         The only view answered at project level: the project goes in the
         catalog slot and the region qualifier -- when one is configured --
@@ -821,7 +821,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_table_options_query_statement(
         self, expr: "BigQueryTableOptionsQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the ``TABLE_OPTIONS`` question.
+        """Format the ``TABLE_OPTIONS`` question.
 
         One row per option, so the projection carries ``option_type``
         beside ``option_value``: ``labels`` is an ``ARRAY<STRUCT>`` and
@@ -853,7 +853,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     def format_bigquery_partition_list_query_statement(
         self, expr: "BigQueryPartitionListQueryStatement"
     ) -> Tuple[str, tuple]:
-        """Render the ``PARTITIONS`` question.
+        """Format the ``PARTITIONS`` question.
 
         A dataset qualifier only -- this view takes no region qualifier,
         unlike ``SCHEMATA``.
@@ -892,19 +892,19 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
     # The core statement names, answered the BigQuery way
     # ------------------------------------------------------------------ #
     #
-    # Core's ``IntrospectorMixin`` builds a core-named statement per question
-    # and renders it through ``format_<name>_query_statement``. This dialect
+    # Core's ``IntrospectorMixin`` creates a core-named statement per question
+    # and formats it through ``format_<name>_query_statement``. This dialect
     # declares every question it can answer (the ``supports_*`` probes above),
     # so the core entries have to reach a BigQuery answer rather than core's
     # ``NotImplementedError`` -- a capability declared and not answerable is
     # worse than a capability declined. Each entry below is an adapter: it
-    # reads the core statement's parameters and renders through the
+    # reads the core statement's parameters and formats through the
     # BigQuery-named entry above, so the spelling is written once.
     #
     # A core statement carries a dataset in its ``schema`` slot and no way to
     # say which *project* qualifies it. Every dataset-scoped BigQuery view
     # needs one, so an adapter with no schema refuses -- by name -- instead of
-    # rendering a query the server would reject. The BigQuery statements add
+    # formatting a query the server would reject. The BigQuery statements add
     # the ``catalog`` slot for exactly this, and the introspector resolves
     # both.
 
@@ -1098,7 +1098,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
 
         An absent dataset is not refused here; it means the connection's default
         dataset, which is the same convention every other statement this backend
-        renders for a user relation follows (see
+        formats for a user relation follows (see
         :class:`~...backend.qualified_names.BigQueryQualifiedNameMixin`). The
         introspector resolves the configured default before it gets here, so a
         caller that configured one gets a qualified name and one that did not
@@ -1248,7 +1248,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         statement therefore leaves those three slots ``NULL`` and still counts
         the column's nulls, because that count is answerable for every type.
 
-        An empty column list renders the row with the table's own facts and no
+        An empty column list formats the row with the table's own facts and no
         column groups; the parser reads it as an empty profile, which is the
         truth about a table with no columns and not an error.
         """
@@ -1280,7 +1280,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         """The core spelling of the profile question.
 
         An adapter in the shape of every other core-named entry in this mixin:
-        it reads the core statement's parameters and renders through the
+        it reads the core statement's parameters and formats through the
         BigQuery-named entry above, so the projection is written once.
 
         ``opaque_columns`` is passed through only when the statement carries
@@ -1415,7 +1415,7 @@ class BigQueryIntrospectionMixin(IntrospectionMixin):
         between two objects, so both sides are carried explicitly and their
         identifiers are the dialect's to quote (see :meth:`_user_relation`). The
         aliases ``l`` and ``r`` are what keep the two columns apart in the
-        rendered statement, and they are quoted like every other identifier.
+        formatted statement, and they are quoted like every other identifier.
 
         The row carries both fractions because neither is meaningful alone. A
         left share of 1.0 beside a right share of 0.2 says every tested value

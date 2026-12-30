@@ -18,7 +18,7 @@ Two documented facts drive this mixin:
   requested one by name rather than dropping it;
 * the option parentheses are literal in the grammar (they are not wrapped in
   the optional-clause brackets used elsewhere on the page), so the bare
-  clause still renders them -- ``AS IDENTITY ()`` -- while core's default
+  clause still formats them -- ``AS IDENTITY ()`` -- while core's default
   formatter omits them when no option was requested. The override below is
   therefore a spelling fix on top of core's fail-closed gates, not a new
   capability.
@@ -34,7 +34,7 @@ against):
 * https://cloud.google.com/bigquery/docs/release-notes (2026-08-31 entry)
 * https://cloud.google.com/blog/products/data-analytics/bigquery-identity-columns-to-auto-generate-sequential-integers
 
-**Not server-verified**: these probes and the rendering are documentation
+**Not server-verified**: these probes and the formatting are documentation
 comparisons only. There is no BigQuery instance in this repository's test
 environment, and the emulator used by CI does not implement the Preview
 identity-column grammar.
@@ -68,7 +68,7 @@ class BigQueryIdentityColumnMixin:
         a project must have it enabled before the clause can be used. The
         probe still answers ``True`` because it answers "can this dialect
         express the clause", not "is the clause GA": the grammar exists, this
-        backend can render it, and Preview status belongs to the service and
+        backend can format it, and Preview status belongs to the service and
         the project's enablement, not to the dialect's expressive power.
         Answering ``False`` would instead claim that BigQuery cannot express
         the clause at all, which the documentation contradicts.
@@ -164,9 +164,9 @@ class BigQueryIdentityColumnMixin:
         return False
 
     def format_identity_clause(self, expr: "IdentityClause") -> Tuple[str, Tuple]:
-        """Render BigQuery's documented identity clause.
+        """Format BigQuery's documented identity clause.
 
-        Renders `` GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY (...)`` with the
+        Formats `` GENERATED {ALWAYS|BY DEFAULT} AS IDENTITY (...)`` with the
         option parentheses always present, matching the grammar on the DDL
         reference page; only the option list is optional. The per-option gates
         are core's, restated here because the spelling differs:
@@ -194,7 +194,7 @@ class BigQueryIdentityColumnMixin:
         change the words without copying this method -- and with it, its
         gates.
 
-        Why the bare form renders ``AS IDENTITY ()``: in the grammar
+        Why the bare form formats ``AS IDENTITY ()``: in the grammar
 
             identity_column :=
               [ GENERATED { ALWAYS | BY DEFAULT } ] AS IDENTITY (
@@ -207,7 +207,7 @@ class BigQueryIdentityColumnMixin:
         and ``GENERATED ALWAYS AS (generation_expression) STORED``. The
         announcement blog's only concrete example is
         ``AS IDENTITY (START WITH 1 INCREMENT BY 1)`` -- a space before the
-        paren, matching this renderer.
+        paren, matching this formatter.
 
         **No official material shows the clause's literal paren group empty**:
         every example carries options, and the prose that names
@@ -234,7 +234,7 @@ class BigQueryIdentityColumnMixin:
         """
         from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 
-        # A malformed two-spelling option is judged here, at render time, by
+        # A malformed two-spelling option is judged here, at format time, by
         # core's public validation rather than in the constructor.
         expr.validate()
         self.validate_identity_column_gate(expr)

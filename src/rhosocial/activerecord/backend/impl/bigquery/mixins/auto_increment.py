@@ -29,7 +29,7 @@ class BigQueryAutoIncrementMixin:
         :class:`~...mixins.identity_column.BigQueryIdentityColumnMixin`.
 
         This replaces the old ``supports_auto_increment()`` probe, which
-        answered ``True`` for the standard clause without any renderer ever
+        answered ``True`` for the standard clause without any formatter ever
         consulting it. The two mechanisms are declared separately, and this
         one is declined explicitly.
         """

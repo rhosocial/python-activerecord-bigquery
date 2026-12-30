@@ -3,10 +3,10 @@
 
 The group is the domain, not a statement: the four switches answer four
 questions about ``WITH`` in GoogleSQL (it exists, it nests, it recurses, and
-whether the ``AS MATERIALIZED`` hint exists), and the renderer keeps the names
+whether the ``AS MATERIALIZED`` hint exists), and the formatter keeps the names
 a ``WITH`` binds out of the dataset namespace. The switches lived in
 ``capabilities.py`` until the dialect refactor, which resolved them to
-``bigquery:capabilities`` -- a catch-all that named no domain; the renderer
+``bigquery:capabilities`` -- a catch-all that named no domain; the formatter
 lived in ``namespace.py``, where it resolved to ``bigquery:namespace``.
 """
 from typing import Any, Tuple, TYPE_CHECKING
@@ -57,13 +57,13 @@ class BigQueryCTEMixin:
         return False
 
     def format_with_statement(self, expr: "WithStatement") -> Tuple[str, tuple]:
-        """Render ``WITH`` and keep the names it binds unqualified.
+        """Format ``WITH`` and keep the names it binds unqualified.
 
         A CTE name is not a dataset relation: qualifying it makes BigQuery look
-        for a table of that name.  Measured on the emulator: a query rendered
+        for a table of that name.  Measured on the emulator: a query formatted
         as ``FROM test_cli.cli_users`` answers "Table not found" even though
         ``cli_users`` is defined two clauses earlier.  The bound names are
-        stacked for the duration of the render, so a nested ``WITH`` only
+        stacked for the duration of the format, so a nested ``WITH`` only
         hides what it binds itself.
 
         This is CTE grammar, not naming: it lived in ``namespace.py`` until the
@@ -73,7 +73,7 @@ class BigQueryCTEMixin:
         ``format_qualified_name`` through ``self._cte_scopes``.
 
         Args:
-            expr: The ``WithStatement`` being rendered.
+            expr: The ``WithStatement`` being formatted.
 
         Returns:
             A ``(sql, params)`` tuple for the full statement.
@@ -90,7 +90,7 @@ class BigQueryCTEMixin:
             scopes.pop()
 
     def _cte_scopes(self) -> list:
-        """The CTE names visible at this point of the render."""
+        """The CTE names visible at this point of the format."""
         try:
             scopes = self._cte_name_scopes
         except AttributeError:

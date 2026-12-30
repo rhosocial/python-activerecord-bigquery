@@ -39,7 +39,7 @@ __all__ = ["BigQueryDropTableSuggestionMixin"]
 
 
 class BigQueryDropTableSuggestionMixin:
-    """Render the supplied table reference as a DROP TABLE plan."""
+    """Format the supplied table reference as a DROP TABLE plan."""
 
     def suggest_drop_table(self, request: DropTableRequest) -> DropTableSuggestion:
         # The partition table-drop adapter reuses this method with a

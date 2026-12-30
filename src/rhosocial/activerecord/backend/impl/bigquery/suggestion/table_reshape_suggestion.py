@@ -6,7 +6,7 @@ DATA TYPE``, no ``FIRST`` / ``AFTER`` position clause and no partition-scheme
 change; the backend answers the ALTER probes accordingly.  A reshape is
 therefore a shadow rebuild: the staging table is created from the caller's full
 ``CREATE TABLE`` declaration, the rows are copied by the batches the
-ActiveRecord layer builds from an ``INSERT ... SELECT`` answer, and the names are
+ActiveRecord layer creates from an ``INSERT ... SELECT`` answer, and the names are
 swapped with ``ALTER TABLE ... RENAME TO`` statements.
 
 What this backend can spell, and what it refuses, is fixed here:
@@ -19,12 +19,12 @@ What this backend can spell, and what it refuses, is fixed here:
   writers of it fail.  A dialect that answers the transactional probe would get
   ``TRANSACTIONAL_RENAMES`` instead.
 * **Copy** -- ``INSERT ... SELECT`` into the staging table, with the caller's
-  chunk key and batch size; the ActiveRecord layer builds the DML.  A target
+  chunk key and batch size; the ActiveRecord layer creates the DML.  A target
   partition (a partition decorator or an exchange/attach form) is refused:
   BigQuery has neither partition DDL nor partition-level DML to spell it.
 * **Shadow create** -- the target declaration is re-emitted against the staging
   name, including BigQuery's ``PARTITION BY`` / ``CLUSTER BY`` clause, with
-  ``OR REPLACE`` removed and ``IF NOT EXISTS`` turned off.  The rendered
+  ``OR REPLACE`` removed and ``IF NOT EXISTS`` turned off.  The formatted
   statement is checked before the answer claims it is executable; a declaration
   with an inline index (BigQuery has only SEARCH INDEX / AI INDEX objects),
   a temporary table, a constraint the grammar cannot spell or a primary key

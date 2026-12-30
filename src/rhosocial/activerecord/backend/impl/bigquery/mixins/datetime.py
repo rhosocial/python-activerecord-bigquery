@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class BigQueryDateTimeMixin:
     """BigQuery's datetime-difference spellings."""
 
-    #: A container: two renderers, no capability probe. The datetime domain's
+    #: A container: two formatters, no capability probe. The datetime domain's
     #: switches (extract, trunc, interval ...) belong to the shared group.
     __capability_kind__ = "container"
 

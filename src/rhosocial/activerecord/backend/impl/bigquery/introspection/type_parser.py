@@ -102,7 +102,7 @@ class BigQueryTypeParser:
         """Turn a BigQuery type string back into the ``DataType`` it names.
 
         **One concept in, one class out.** Every word below answers with the
-        *one* class whose rendering is that storage. Where a declaration was
+        *one* class whose formatting is that storage. Where a declaration was
         widened on the way in — the four integer widths are all ``INT64``, the
         three float concepts are all ``FLOAT64`` — the parse answers with the
         storage's own concept, which is the one that was *not* widened:
@@ -173,9 +173,9 @@ class BigQueryTypeParser:
                 return VarCharType(dialect=self.dialect, length=int(length))
 
         # NUMERIC and its parameters. A single parameter means scale 0. This
-        # form never comes from a rendering; it comes from a caller's DDL.
+        # form never comes from a formatting; it comes from a caller's DDL.
         # ``BIGNUMERIC`` is a separate BigQuery type this dialect does not
-        # render; it is one word, not the word ``NUMERIC``, so it never
+        # format; it is one word, not the word ``NUMERIC``, so it never
         # reaches these answers.
         numeric_matched, numeric_arguments = _call(stripped, "NUMERIC")
         if numeric_matched:
@@ -192,10 +192,10 @@ class BigQueryTypeParser:
                     dialect=self.dialect, precision=int(precision), scale=int(scale)
                 )
 
-        # Words with no parameters at all: the rendered vocabulary and the
+        # Words with no parameters at all: the formatted vocabulary and the
         # legacy one, each answered by its storage. The spelling is carried
         # where the concept has more than one word, so BOOL and BOOLEAN stay
-        # distinguishable in the rendering without ever being two classes.
+        # distinguishable in the formatting without ever being two classes.
         if upper in ("INT64", "INTEGER"):
             return BigIntType(dialect=self.dialect)
         if upper in ("FLOAT64", "FLOAT"):

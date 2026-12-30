@@ -10,7 +10,7 @@ expression and a clustering column list::
         [OPTIONS(table_option_list)]
         AS query_expression
 
-Core has no node for this form: its ``PartitionClause`` family renders the
+Core has no node for this form: its ``PartitionClause`` family formats the
 RANGE / LIST / HASH partitioning of other engines, which BigQuery does not
 accept here. Under the absent-expression case this backend therefore owns a
 proprietary node with its own name and its own ``kind()`` payload id; nothing
@@ -52,5 +52,5 @@ class BigQueryTablePartitionByClause(BaseExpression):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_table_partition_by_clause"

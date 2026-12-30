@@ -261,7 +261,7 @@ def _report_overview(status, args) -> None:
 
     The nested overview is one document, so csv and tsv -- which describe a
     single flat table -- fall back to JSON. Without rich the same JSON is the
-    only rendering that can carry the nesting, which is why the fallback is
+    only formatting that can carry the nesting, which is why the fallback is
     an outcome rather than an error.
     """
     effective_output = args.output

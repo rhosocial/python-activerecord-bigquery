@@ -290,7 +290,7 @@ def _translate_bigquery_error(error: Exception) -> DatabaseError:
 
 
 def _translate_job_errors(errors: Any) -> DatabaseError:
-    """Build the taxonomy error for a job that reported ``errors``.
+    """Create the taxonomy error for a job that reported ``errors``.
 
     The google client normally surfaces job failures through
     ``job.exception()``, but some implementations (notably
@@ -818,7 +818,7 @@ class BigQueryBackend(
     @property
     def dialect(self) -> BigQueryDialect:
         # Carry the configured dataset so a relation named without a schema is
-        # rendered dataset-qualified (see BigQueryNamespaceMixin).
+        # formatted dataset-qualified (see BigQueryNamespaceMixin).
         return BigQueryDialect(
             version=self._version,
             default_dataset=self.config.dataset,

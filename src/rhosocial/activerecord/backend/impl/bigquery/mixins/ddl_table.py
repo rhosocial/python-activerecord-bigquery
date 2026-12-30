@@ -2,7 +2,7 @@
 """BigQuery's table-DDL domain.
 
 This module owns the table half of the DDL surface: the CREATE TABLE header
-qualifiers and renderer, the ALTER TABLE column/modifier probes, and the DROP
+qualifiers and formatter, the ALTER TABLE column/modifier probes, and the DROP
 TABLE qualifiers. Two things were folded into it during the dialect refactor:
 
 * the CREATE/ALTER/DROP table members used to live in ``capabilities.py``, a
@@ -29,7 +29,7 @@ class BigQueryTableMixin:
     """BigQuery's table-DDL answers and spelling."""
 
     #: A container: the CREATE/ALTER/DROP table members answer many independent
-    #: questions and share one renderer, so there is no group-level gate.
+    #: questions and share one formatter, so there is no group-level gate.
     __capability_kind__ = "container"
 
     def supports_table_comment(self) -> bool:
@@ -41,7 +41,7 @@ class BigQueryTableMixin:
         return True
 
     def format_table_comment(self, expr: str) -> Tuple[str, tuple]:
-        """Render a table comment as ``OPTIONS(description='...')``.
+        """Format a table comment as ``OPTIONS(description='...')``.
 
         The generic ``TableMixin.format_table_comment_clause`` adds the leading
         space and appends the fragment after the column list.
@@ -71,7 +71,7 @@ class BigQueryTableMixin:
           statement gate answers first.
 
         Neither page contains the strings "WITH DATA" or "WITH NO DATA".
-        Declared here because core's CTAS renderer now consults the probe, so
+        Declared here because core's CTAS formatter now consults the probe, so
         an explicit request is refused by name instead of emitting
         server-rejected SQL.
 
@@ -99,7 +99,7 @@ class BigQueryTableMixin:
         return True
 
     def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
-        """Render ``CREATE TABLE``, refusing the mutually exclusive header pair.
+        """Format ``CREATE TABLE``, refusing the mutually exclusive header pair.
 
         ``OR REPLACE`` arrives as ``expr.table_options.or_replace``; BigQuery's
         grammar forbids combining it with ``expr.if_not_exists``. Core checks

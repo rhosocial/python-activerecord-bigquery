@@ -3,7 +3,7 @@
 
 One domain, one module: the five members are the view half of the DDL surface
 (whether views exist, the two header qualifiers, the DROP qualifier, and the
-renderer that refuses the mutually exclusive header pair). They lived in
+formatter that refuses the mutually exclusive header pair). They lived in
 ``capabilities.py`` until the dialect refactor, which resolved them to
 ``bigquery:capabilities`` -- a catch-all that named no domain.
 
@@ -22,7 +22,7 @@ class BigQueryViewMixin:
     """BigQuery's view-DDL answers and spelling."""
 
     #: A container: the view half of table DDL (existence, the header
-    #: qualifiers, the DROP qualifier and the renderer) answers no single
+    #: qualifiers, the DROP qualifier and the formatter) answers no single
     #: capability question.
     __capability_kind__ = "container"
 
@@ -48,10 +48,10 @@ class BigQueryViewMixin:
         return True
 
     def format_create_view_statement(self, expr: "CreateViewStatement") -> Tuple[str, tuple]:
-        """Render ``CREATE VIEW``, refusing the mutually exclusive header pair.
+        """Format ``CREATE VIEW``, refusing the mutually exclusive header pair.
 
         BigQuery's grammar says ``OR REPLACE`` *cannot appear with*
-        ``IF NOT EXISTS``. Core renders each flag independently, so without
+        ``IF NOT EXISTS``. Core formats each flag independently, so without
         this guard a node carrying both would produce SQL the service rejects.
         The materialized-view path already raises ``ValueError`` for the same
         pair; this makes the regular-view path agree with it.

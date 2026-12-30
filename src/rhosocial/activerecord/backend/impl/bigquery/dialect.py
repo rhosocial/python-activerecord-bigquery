@@ -108,12 +108,12 @@ from .mixins import (
     BigQuerySnapshotTableMixin,
     BigQueryTableOptionsMixin,
     # Introspection: the capability probes and the format_* entries that
-    # render the BigQuery introspection statements. It subclasses core's
+    # format the BigQuery introspection statements. It subclasses core's
     # IntrospectionMixin, so C3 requires it ahead of it in the base list.
     BigQueryIntrospectionMixin,
     # Transaction formatting owns the refusals for the lock-wait pair
     # (WAIT / NO WAIT) that BigQuery's grammar does not have; core's generic
-    # renderer would drop them silently. Before TransactionControlMixin.
+    # formatter would drop them silently. Before TransactionControlMixin.
     BigQueryTransactionMixin,
     # TRIM is the one of the four string nodes BigQuery spells differently:
     # the direction lives in the function name, so BigQueryTrimMixin must
@@ -154,7 +154,7 @@ class BigQueryDialect(
     # The INSERT-conflict policy: GoogleSQL has no ON CONFLICT clause, so the
     # upsert intent is refused and routed to a separate MERGE statement.
     BigQueryUpsertSuggestionMixin,
-    # Partition lifecycle: BigQuery has no partition-level DDL, so only build
+    # Partition lifecycle: BigQuery has no partition-level DDL, so only create
     # and table_drop carry a real mechanism; the rest answer explicit False.
     BigQueryPartitionBuildSuggestionMixin,
     BigQueryPartitionAddSuggestionMixin,
@@ -188,7 +188,7 @@ class BigQueryDialect(
     # All of these sit ahead of SQLDialectBase and of the core mixins whose
     # answers they replace; a member defined after the class it overrides never
     # wins the lookup. The table and view entries are the CREATE/DROP/ALTER
-    # answers plus their renderers, the JSON entry is document access (the
+    # answers plus their formatters, the JSON entry is document access (the
     # native JSON *type* is in data_type.py), and explain.py is the whole
     # refusal family.
     BigQueryAdvancedGroupingMixin,
@@ -258,8 +258,8 @@ class BigQueryDialect(
     # Proprietary table-level PARTITION BY / CLUSTER BY.  It also inherits
     # core's PartitionMixin, so the PartitionSupport probes and the generic
     # partition-clause refusals travel with it.  Ahead of core's TableMixin so
-    # the CREATE TABLE extension reaches core's renderer through super() and
-    # can append the rendered clause.
+    # the CREATE TABLE extension reaches core's formatter through super() and
+    # can append the formatted clause.
     BigQueryPartitionMixin,
     # Transaction formatting: core's TransactionControlMixin drops the
     # lock-wait pair silently, so the refusals live here, ahead of it.
@@ -276,11 +276,11 @@ class BigQueryDialect(
     # class that defines it never wins the lookup, so this position is
     # structural rather than stylistic.
     BigQueryLiteralValueMixin,
-    # The backend's one naming-side mixin: both levels rendered, and
+    # The backend's one naming-side mixin: both levels formatted, and
     # validate_catalog_name narrowed, because a BigQuery path is
     # project.dataset.object and a project with no dataset is not a name.
     # Before core's NamespaceMixin: C3 linearisation gives the first name
-    # priority, and moving this after NamespaceMixin would render every
+    # priority, and moving this after NamespaceMixin would format every
     # BigQuery name unqualified and still produce well-formed SQL.
     BigQueryNamespaceMixin,
     SQLDialectBase,
@@ -352,8 +352,8 @@ class BigQueryDialect(
     ):
         super().__init__(**kwargs)
         self.version = version
-        # A backend built for one dataset hands that dataset here so relations
-        # named without a schema render qualified; see
+        # A backend created for one dataset hands that dataset here so relations
+        # named without a schema format qualified; see
         # ``BigQueryNamespaceMixin.format_qualified_name``.
         self.default_dataset = default_dataset
 
@@ -373,7 +373,7 @@ class BigQueryDialect(
         literals"; not server-verified, read 2026-10-17). The backslash is
         escaped first, then the quote, so neither can eat the other's
         escape. This is the dialect-wide policy: every inline string this
-        dialect renders goes through it.
+        dialect formats goes through it.
         """
         return value.replace("\\", "\\\\").replace("'", "\\'")
 

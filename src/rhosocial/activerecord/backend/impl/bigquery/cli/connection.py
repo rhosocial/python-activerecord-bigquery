@@ -11,7 +11,7 @@ The two Google variables are read as fallbacks because
 ``google-cloud-bigquery`` honours them natively: ``GOOGLE_APPLICATION_CREDENTIALS``
 is where Application Default Credentials look for a service-account key,
 and ``GOOGLE_CLOUD_PROJECT`` is the project it falls back to when the client
-is built without one.
+is created without one.
 
 No flag and no variable is required: an example run with nothing set is how
 a caller learns which variable they still have to set.
@@ -128,7 +128,7 @@ def create_connection_parent_parser():
 
     The shared named-expression, named-procedure and named-migration parsers
     take a parent parser holding everything common to their subcommands. This
-    builds that parent: the connection flags, the output format and the
+    creates that parent: the connection flags, the output format and the
     ``--rich-ascii`` switch, and nothing that would belong to one subcommand
     alone.
 
@@ -157,18 +157,18 @@ def create_connection_parent_parser():
 
 
 def resolve_connection_config_from_args(args):
-    """Build a :class:`BigQueryConnectionConfig` from parsed args.
+    """Create a :class:`BigQueryConnectionConfig` from parsed args.
 
     A named connection wins over the explicit flags: it is a complete
     configuration authored elsewhere, and ``--conn-param`` is the way to
     change it. Without one, the flags (and their environment defaults) are
-    what the config is built from.
+    what the config is created from.
 
     Args:
         args: The parsed namespace :func:`add_connection_args` filled.
 
     Returns:
-        The connection config the backend is built from.
+        The connection config the backend is created from.
     """
     import json
 

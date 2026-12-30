@@ -38,7 +38,7 @@ class BigQueryDDLColumnMixin:
     __capability_kind__ = "container"
 
     # ------------------------------------------------------------------
-    # CLAUSE ORDER ON THE COLUMN RENDER PATH -- read before reordering anything
+    # CLAUSE ORDER ON THE COLUMN FORMAT PATH -- read before reordering anything
     # ------------------------------------------------------------------
     #
     # ``column_schema`` fixes the order of a column definition, and it is the
@@ -53,7 +53,7 @@ class BigQueryDDLColumnMixin:
     #     [NOT NULL]
     #     [OPTIONS(column_option_list)]
     #
-    # Two consequences for anything that builds a ``ColumnDefinition``:
+    # Two consequences for anything that creates a ``ColumnDefinition``:
     #
     # 1. ``NOT NULL`` comes AFTER the ``DEFAULT`` / identity group.  On MySQL,
     #    MariaDB, PostgreSQL, SQL Server, Oracle and Firebird the nullability
@@ -63,21 +63,21 @@ class BigQueryDDLColumnMixin:
     # 2. The primary key / reference group comes FIRST, before ``DEFAULT``.
     #
     # Why this is a comment and not a sort: core's ``format_column_definition``
-    # renders ``attributes``, then ``constraints``, then
+    # formats ``attributes``, then ``constraints``, then
     # ``generated_expression``, then ``comment``, each in the order it was
-    # built, and ``format_column_attributes`` explicitly does not sort.  So the
+    # created, and ``format_column_attributes`` explicitly does not sort.  So the
     # order is decided by the order the caller appended constraints, which makes
     # it a property of the *call site*, not something a formatter override can
-    # guarantee.  Nothing is sorted or reordered here on purpose -- a renderer
+    # guarantee.  Nothing is sorted or reordered here on purpose -- a formatter
     # that "fixed" the order for BigQuery would break the backends whose order
     # is the other way round.
     #
     # The good news, and the reason this backend has no
-    # ``format_column_definition`` override at all: the generic renderer already
+    # ``format_column_definition`` override at all: the generic formatter already
     # lands on ``column_schema``'s order when the caller supplies the clauses in
     # grammar order.  Measured on this dialect's own DDL, a column declared with
     # ``[REFERENCES ... not_enforced, DEFAULT, NOT NULL]`` and an
-    # ``OPTIONS(description=...)`` comment renders as::
+    # ``OPTIONS(description=...)`` comment formats as::
     #
     #     `id` STRING(10) REFERENCES `p`(`id`) NOT ENFORCED DEFAULT 'x'
     #          NOT NULL OPTIONS(description='a note')
@@ -99,11 +99,11 @@ class BigQueryDDLColumnMixin:
     def format_column_nullable_constraint(
         self, expr: "ColumnNullableConstraint"
     ) -> Tuple[str, tuple]:
-        """Render an explicitly nullable column as empty text.
+        """Format an explicitly nullable column as empty text.
 
         BigQuery's ``column_schema`` production admits only ``[NOT NULL]``;
         the *absence* of that marker already means NULLABLE, so there is no
-        explicit ``NULL`` token in the grammar.  Core renders ``" NULL"`` for
+        explicit ``NULL`` token in the grammar.  Core formats ``" NULL"`` for
         an explicitly nullable column unconditionally (it treats that column as
         belonging to every grammar), which the emulator and the service both
         reject.  Suppressing the token here keeps the DDL portable without a
@@ -114,7 +114,7 @@ class BigQueryDDLColumnMixin:
     def format_column_comment_clause(
         self, expr: "ColumnCommentClause"
     ) -> Tuple[str, tuple]:
-        """Render a column comment as ``OPTIONS(description='...')``.
+        """Format a column comment as ``OPTIONS(description='...')``.
 
         Returns the fragment with a leading space so it composes directly
         after the column definition. The node carries the comment text, and
@@ -124,7 +124,7 @@ class BigQueryDDLColumnMixin:
         return f" OPTIONS(description='{escaped}')", ()
 
     def format_collation_clause(self, expr: "CollationClause") -> Tuple[str, tuple]:
-        """Render a column's ``COLLATE <spec>`` as a quoted STRING literal.
+        """Format a column's ``COLLATE <spec>`` as a quoted STRING literal.
 
         BigQuery requires the collation specification to be a quoted STRING
         literal (``STRING COLLATE 'und:ci'``), not a bare identifier. The

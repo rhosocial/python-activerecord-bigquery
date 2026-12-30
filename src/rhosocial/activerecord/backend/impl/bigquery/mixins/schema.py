@@ -58,7 +58,7 @@ class BigQuerySchemaMixin:
         within it.  The previous declaration answered ``False``; the
         documentation contradicts that, and the round's rule is that a probe
         answers "can this dialect express the clause", so both spellings are
-        declared and rendered.
+        declared and formatted.
 
         Evidence (fetched 2026-10-07):
         https://docs.cloud.google.com/bigquery/docs/managing-datasets
@@ -92,7 +92,7 @@ class BigQuerySchemaMixin:
 
         Raises:
             TypeError: ``expr.schema`` is not a Schema. A dataset named as a
-                different kind of object would render as valid SQL.
+                different kind of object would format as valid SQL.
             UnsupportedFeatureError: for clauses BigQuery does not have.
         """
         self.validate_schema_gate(expr)

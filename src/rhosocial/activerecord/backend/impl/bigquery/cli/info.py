@@ -2,7 +2,7 @@
 """info subcommand -- BigQuery's adapter over the shared info command.
 
 The shared command (``rhosocial.activerecord.backend.cli.info``) owns the
-section vocabulary, the rendering, the JSON envelope and the exit codes. This
+section vocabulary, the formatting, the JSON envelope and the exit codes. This
 module supplies only what is BigQuery's own: the capability protocol families,
 the vendor protocols and the ``--version`` flag. ``info`` is connection-free --
 it describes a locally constructed dialect, never a server -- so the adapter

@@ -9,7 +9,7 @@ whose ``data`` is already a list of column-name → value dicts.
 
 So these two subclasses exist for one reason: to run the statement through
 ``backend.execute()`` instead of inventing a cursor. Everything else — SQL
-building, row parsing, caching — is the shared introspection code.
+construction, row parsing, caching — is the shared introspection code.
 """
 
 from typing import Any, Dict, List, Tuple
@@ -41,7 +41,7 @@ class BigQueryIntrospectorExecutor(IntrospectorExecutor):
         """Execute one introspection query through the backend.
 
         Args:
-            sql: The statement built by the introspector.
+            sql: The statement created by the introspector.
             params: Positional parameters, using the dialect's ``?``
                 placeholder.
 
@@ -59,7 +59,7 @@ class AsyncBigQueryIntrospectorExecutor(AsyncIntrospectorExecutor):
         """Execute one introspection query through the async backend.
 
         Args:
-            sql: The statement built by the introspector.
+            sql: The statement created by the introspector.
             params: Positional parameters, using the dialect's ``?``
                 placeholder.
 

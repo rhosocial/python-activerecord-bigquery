@@ -61,7 +61,7 @@ from rhosocial.activerecord.backend.expression.column_types import (
 #: approximate double, ``NUMERIC`` / ``BIGNUMERIC`` are exact fixed-point with a
 #: declared precision and scale, and the two do not implicitly mix in
 #: arithmetic (待云验: the non-mixing is documented, not measured) -- but that
-#: difference is the DDL layer's ``DataType`` and a rendering obligation on the
+#: difference is the DDL layer's ``DataType`` and a formatting obligation on the
 #: numeric formatters, not a different column surface. Everything else below
 #: restates the baseline, and the group comments say what the documentation
 #: behind it was.
@@ -92,7 +92,7 @@ BIGQUERY_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # word-carrying `CustomType`, a DataType-layer note rather than a column
     # one). Both document the same comparison surface, so `StringColumn`
     # and `BinaryColumn` are the answers. Note `LENGTH` is characters on
-    # `STRING` and bytes on `BYTES`: a Phase 2b rendering obligation, not a
+    # `STRING` and bytes on `BYTES`: a Phase 2b formatting obligation, not a
     # narrowing. 文档（待云验）.
     str: StringColumn,
     bytes: BinaryColumn,
@@ -137,7 +137,7 @@ BIGQUERY_COLUMN_TYPES: Dict[Any, Type[ColumnBase]] = {
     # documented, non-Preview type ("Represents JSON, a lightweight
     # data-interchange format. SQL type name: JSON") and its operations are
     # what `JSONColumn` already describes: `JSON_QUERY` / `JSON_VALUE` for
-    # document and scalar access (which this backend already renders, see
+    # document and scalar access (which this backend already formats, see
     # `mixins.json.BigQueryJSONOperationsMixin.format_json_function_expression`),
     # `JSON_EXTRACT_SCALAR`, `JSON_QUERY_ARRAY_LENGTH`, `JSON_KEYS`,
     # `TO_JSON_STRING`, `PARSE_JSON` / `JSON_EXTRACT_SCALAR_ARRAY`.

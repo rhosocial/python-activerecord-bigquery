@@ -29,7 +29,7 @@ class BigQueryDataTypeSuggestionMixin:
     """BigQuery's framework-committed storage declarations.
 
     All framework-committed Python types are answered, none is ``None``, and
-    every value is a ``DataType`` this dialect renders. See
+    every value is a ``DataType`` this dialect formats. See
     ``mixins/data_type_suggestions.py`` for the table and the evidence level.
     """
 

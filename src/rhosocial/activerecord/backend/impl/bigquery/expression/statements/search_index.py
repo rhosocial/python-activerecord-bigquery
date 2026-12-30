@@ -37,7 +37,7 @@ if TYPE_CHECKING:  # pragma: no cover
 class BigQuerySearchIndexColumn:
     """A column entry inside a SEARCH INDEX column list.
 
-    Renders as ``column_name`` or ``column_name OPTIONS(...)``.
+    Formats as ``column_name`` or ``column_name OPTIONS(...)``.
     """
 
     def __init__(

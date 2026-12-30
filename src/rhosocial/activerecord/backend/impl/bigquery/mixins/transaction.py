@@ -6,7 +6,7 @@ TRANSACTION`` and ``ROLLBACK TRANSACTION``.  The grammar has no lock-wait
 clause and no ``SET TRANSACTION``, while the expression layer's two
 transaction expressions carry the ``wait`` / ``no_wait`` pair (Firebird's
 grammar).  Both spellings are refused by name here instead of being silently
-dropped by core's generic renderer.
+dropped by core's generic formatter.
 """
 from typing import Tuple, TYPE_CHECKING
 
@@ -84,10 +84,10 @@ class BigQueryTransactionMixin:
     ) -> Tuple[str, tuple]:
         """Format a BEGIN statement, refusing the wait pair by name.
 
-        Renders ``BEGIN`` -- the backend's transaction manager executes the
+        Formats ``BEGIN`` -- the backend's transaction manager executes the
         documented ``BEGIN TRANSACTION`` itself.  ``wait`` / ``no_wait`` are
         not silently droppable: with the probe ``False`` each requested
-        spelling raises ``UnsupportedFeatureError`` naming it, and the render
+        spelling raises ``UnsupportedFeatureError`` naming it, and the format
         branch after the gate is what a subclass that declares the clause
         exercises.
 

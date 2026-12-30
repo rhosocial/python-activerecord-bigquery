@@ -4,7 +4,7 @@
 BigQuery has no ANSI ``TRIM(BOTH ... FROM ...)`` form. Its ``TRIM`` takes the
 value and an optional character set and always removes from both ends, and the
 direction is carried by separate ``LTRIM`` / ``RTRIM`` functions, so the shared
-default renderer's output is not merely differently spelled -- it is syntax the
+default formatter's output is not merely differently spelled -- it is syntax the
 server rejects. The mapping is a substitution of the function name:
 
     BOTH     -> ``TRIM(x[, chars])``
@@ -27,7 +27,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class BigQueryTrimMixin:
-    """Mixin rendering the TRIM family as BigQuery's TRIM/LTRIM/RTRIM."""
+    """Mixin formatting the TRIM family as BigQuery's TRIM/LTRIM/RTRIM."""
 
     #: A container: the TRIM spelling answers no capability question; the
     #: direction has no probe because every BigQuery release has the function.

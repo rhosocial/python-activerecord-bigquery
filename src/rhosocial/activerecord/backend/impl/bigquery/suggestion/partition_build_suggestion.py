@@ -1,5 +1,5 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/suggestion/partition_build_suggestion.py
-"""BigQuery's partition build suggestion.
+"""BigQuery's partition create suggestion.
 
 BigQuery declares partitioning once, at CREATE time, through the table-level
 ``PARTITION BY`` expression and an optional ``CLUSTER BY`` list. The request's
@@ -27,7 +27,7 @@ class BigQueryPartitionBuildSuggestionMixin:
     def suggest_partition_build(self, request: PartitionBuildRequest) -> PartitionBuildSuggestion:
         """Suggest the table-level PARTITION BY / CLUSTER BY clause.
 
-        The partitioning strategy carried by ``request.strategy`` is rendered
+        The partitioning strategy carried by ``request.strategy`` is formatted
         from the definition, not from a separate plan field: BigQuery's clause
         is the expression itself.
         """

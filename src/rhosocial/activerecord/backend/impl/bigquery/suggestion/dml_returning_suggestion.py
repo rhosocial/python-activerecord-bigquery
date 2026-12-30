@@ -31,14 +31,14 @@ view is not assumed writable at all.
 
 Every answer reports, for each of the six request facts, whether the plan
 honours it, and a refusal additionally names the mechanisms this dialect does
-offer -- by their ``DMLReturningFallback`` kind, since what the renderer spells
-for each kind is the renderer's business; the wording that says how to use the
+offer -- by their ``DMLReturningFallback`` kind, since what the formatter spells
+for each kind is the formatter's business; the wording that says how to use the
 kind stays in ``reason``. A property is honoured only when the plan is actually
-built from it; a key that the plan does not read back by is reported as not
+created from it; a key that the plan does not read back by is reported as not
 honoured with the reason, so an answer is never silently substituted for the
 one the caller asked for.
 
-As a suggestion, this module answers policy only: it renders no SQL and reads
+As a suggestion, this module answers policy only: it formats no SQL and reads
 no database. The class satisfies the core ``DMLReturningSuggestionSupport``
 protocol structurally; it is composed into ``BigQueryDialect`` after
 ``SQLDialectBase`` so no protocol placeholder can shadow the base constructor.

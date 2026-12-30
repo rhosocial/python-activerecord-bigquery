@@ -13,7 +13,7 @@ Notes:
       from ``CREATE TABLE ... COPY ...``.  The ``SNAPSHOT TABLE`` keyword makes
       this a different statement shape.
     * The source may be a table, a table clone, or another table snapshot.
-    * ``time_expression`` is a SQL timestamp expression rendered verbatim (a
+    * ``time_expression`` is a SQL timestamp expression formatted verbatim (a
       trusted SQL fragment supplied by the caller).
 
 Evidence (fetched 2026-12-26):

@@ -10,7 +10,7 @@ answer below:
 
 * **the scalar names are BigQuery's own.** ``BOOL``, ``INT64``, ``FLOAT64``,
   ``NUMERIC``, ``STRING`` and ``BYTES`` are what this server stores; the
-  generic ``DataType`` classes render onto them, so nothing here needs a
+  generic ``DataType`` classes format onto them, so nothing here needs a
   BigQuery-specific subclass (this backend deliberately owns none).
 * **the only container is ``ARRAY<T>``.** A BigQuery array is always
   one-dimensional and cannot directly hold another array, and the element type
@@ -30,12 +30,12 @@ answer below:
   formatter refuses a declared precision rather than ignoring it. So
   ``datetime.datetime`` declares bare ``TIMESTAMP``; writing
   ``TimestampType(precision=3)`` here would produce a suggestion this dialect
-  cannot render.
+  cannot format.
 * **``AwareDatetime`` is an instant, and BigQuery's ``TIMESTAMP`` already is
   one.** A bare ``datetime`` is a wall-clock reading and declares the same
   ``TIMESTAMP`` only for want of a zone-less concept; ``AwareDatetime`` means
   it. The type is UTC-normalised, so it answers ``TimestampTzType`` -- which
-  renders to the very same ``TIMESTAMP`` through this dialect's
+  formats to the very same ``TIMESTAMP`` through this dialect's
   ``format_data_type_timestamptz``. No separate storage is needed for the
   aware concept.
 * **there is no duration type.** ``INTERVAL`` appears in BigQuery's grammar as
@@ -129,7 +129,7 @@ BIGQUERY_DATA_TYPE_SUGGESTIONS: Dict[Any, Optional[Any]] = {
     datetime.date: DateType(),
     datetime.time: TimeType(),
     # An instant: BigQuery's TIMESTAMP is UTC-normalised, so the tz-aware
-    # concept renders to the same storage as the bare datetime below.
+    # concept formats to the same storage as the bare datetime below.
     AwareDatetime: TimestampTzType(),
     # No precision: TIMESTAMP stores microseconds here and the formatter
     # refuses a parameter rather than silently dropping it.

@@ -4,7 +4,7 @@
 Core's ``partition`` slot is typed to its own RANGE / LIST / HASH node, so a
 BigQuery partition clause cannot be passed through it. This derived statement
 carries the proprietary clause in its own ``partition_by`` slot and hands the
-rest of the statement to core's renderer unchanged. The clause itself lives in
+rest of the statement to core's formatter unchanged. The clause itself lives in
 :mod:`..query_parts.partition`; the decorator-carrying table reference in
 :mod:`..objects.table`.
 """
@@ -25,7 +25,7 @@ class BigQueryCreateTableStatement(CreateTableStatement):
     Core's ``partition`` slot is typed to its own RANGE / LIST / HASH node, so a
     BigQuery partition clause cannot be passed through it. This derived
     statement carries the proprietary clause in its own ``partition_by`` slot
-    and hands the rest of the statement to core's renderer unchanged.
+    and hands the rest of the statement to core's formatter unchanged.
     """
 
     def __init__(
@@ -63,5 +63,5 @@ class BigQueryCreateTableStatement(CreateTableStatement):
 
     @property
     def format_method(self) -> str:
-        """The dialect formatting method that renders this expression."""
+        """The dialect formatting method that formats this expression."""
         return "format_bigquery_create_table_statement"

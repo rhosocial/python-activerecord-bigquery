@@ -10,7 +10,7 @@ plainly when a family has no BigQuery equivalent rather than inventing one.
 The five answers are:
 
 ``configuration``
-    The ``BigQueryConnectionConfig`` fields this run was built from. They are
+    The ``BigQueryConnectionConfig`` fields this run was created from. They are
     client-side settings; BigQuery exposes no server variables.
 ``performance``
     Aggregates over the project's ``JOBS_BY_PROJECT`` rows for the last 24
@@ -34,9 +34,9 @@ filled from the same client-side settings. Every item carries the reason in
 
 SQL notes
 ---------
-The two aggregate statements have no expression builder in this backend yet,
+The two aggregate statements have no expression node in this backend yet,
 so they are module constants below, each cited against its vendor page. They
-are rendered with the same ``region-...`` qualifier the dialect's introspection
+are formatted with the same ``region-...`` qualifier the dialect's introspection
 mixin produces. Neither statement was executed against a live project while
 this module was written; the shape follows the documentation and the parsing
 tests feed the documented column names directly.
@@ -112,7 +112,7 @@ class BigQueryStatusIntrospectorMixin:
     """Shared, I/O-free logic for the sync and async status introspectors.
 
     Everything here is a pure function of the backend's configuration or of
-    the rows one of the concrete classes executed: SQL text is built once,
+    the rows one of the concrete classes executed: SQL text is created once,
     rows are parsed once, and the two directions cannot report different
     shapes for one project.
     """
@@ -126,7 +126,7 @@ class BigQueryStatusIntrospectorMixin:
     # ------------------------------------------------------------------ #
 
     def _config(self) -> Any:
-        """The connection config this backend was built from."""
+        """The connection config this backend was created from."""
         return self._backend.config
 
     def _setting(self, name: str) -> Any:
@@ -257,13 +257,13 @@ class BigQueryStatusIntrospectorMixin:
         return f"{self.dialect.format_identifier(region)}.INFORMATION_SCHEMA.{view}"
 
     def _jobs_sql(self) -> Tuple[str, Tuple]:
-        """Render the 24-hour jobs aggregate."""
+        """Format the 24-hour jobs aggregate."""
         region, _defaulted = self._jobs_region()
         source = self._information_schema_source(region, "JOBS_BY_PROJECT")
         return _JOBS_BY_PROJECT_SQL.format(source=source), ()
 
     def _table_storage_sql(self) -> Optional[Tuple[str, Tuple]]:
-        """Render the storage aggregate, or ``None`` without a location."""
+        """Format the storage aggregate, or ``None`` without a location."""
         region = self._storage_region()
         if region is None:
             return None
@@ -316,7 +316,7 @@ class BigQueryStatusIntrospectorMixin:
 
     @staticmethod
     def _isoformat(value: Any) -> Optional[str]:
-        """Render a catalog time as ISO-8601 text, leaving absent values absent."""
+        """Format a catalog time as ISO-8601 text, leaving absent values absent."""
         if value is None:
             return None
         if isinstance(value, datetime):
@@ -420,7 +420,7 @@ class BigQueryStatusIntrospectorMixin:
         A dataset is the namespace a table lives in, so it takes the
         ``name`` slot. The catalog's owner, location and timestamps have no
         typed slot in the common minimum and are preserved in ``extra``;
-        times are rendered ISO-8601 so the result stays JSON-serialisable.
+        times are formatted ISO-8601 so the result stays JSON-serialisable.
         """
         return [
             DatabaseBriefInfo(

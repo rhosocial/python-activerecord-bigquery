@@ -1,9 +1,9 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/cli/output.py
 """Output provider factory, the format lists, and display helpers.
 
-Four formats, one factory: ``table`` renders through ``rich`` when it is
+Four formats, one factory: ``table`` formats through ``rich`` when it is
 installed and falls back to ``json`` when it is not, because the table
-renderer is an optional dependency and a missing one must degrade rather
+formatter is an optional dependency and a missing one must degrade rather
 than refuse the run. The lists a caller picks from live here too, beside
 the factory that has to be able to produce every member of them.
 """
@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover -- exercised only without rich
 #: unreachable. Defining the list once, beside the factory that has to be
 #: able to produce every member, is what keeps "offered" and "producible"
 #: from drifting apart -- a second spelling somewhere else would be
-#: advertising an output the factory cannot build.
+#: advertising an output the factory cannot create.
 OUTPUT_CHOICES = ["table", "json", "csv", "tsv"]
 
 
