@@ -10,7 +10,12 @@ renderer that refuses the mutually exclusive header pair). They lived in
 The module leaf is spelled as core spells the domain (``ddl_view``), so the
 generic and the proprietary group names agree.
 """
-from typing import Tuple
+from typing import Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        CreateViewStatement,
+    )
 
 
 class BigQueryViewMixin:
@@ -42,7 +47,7 @@ class BigQueryViewMixin:
         """
         return True
 
-    def format_create_view_statement(self, expr) -> Tuple[str, tuple]:
+    def format_create_view_statement(self, expr: "CreateViewStatement") -> Tuple[str, tuple]:
         """Render ``CREATE VIEW``, refusing the mutually exclusive header pair.
 
         BigQuery's grammar says ``OR REPLACE`` *cannot appear with*

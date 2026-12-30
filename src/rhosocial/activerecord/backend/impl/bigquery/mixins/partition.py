@@ -26,6 +26,8 @@ from rhosocial.activerecord.backend.dialect.mixins.partition import PartitionMix
 from .._scan import Scanner
 
 if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import PartitionClause
+
     from ..expression.objects import BigQueryPartitionDecoratedTable
     from ..expression.query_parts import BigQueryTablePartitionByClause
     from ..expression.statements import BigQueryCreateTableStatement
@@ -390,7 +392,7 @@ class BigQueryPartitionMixin(PartitionMixin):
         """False: partitioning cannot be removed in place; the table is recreated."""
         return False
 
-    def format_partition_clause(self, expr) -> Tuple[str, tuple]:
+    def format_partition_clause(self, expr: "PartitionClause") -> Tuple[str, tuple]:
         """Refuse core's generic ``PARTITION BY`` clause shapes.
 
         BigQuery's clause takes a partition expression, not the generic

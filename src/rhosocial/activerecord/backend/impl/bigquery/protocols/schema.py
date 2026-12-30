@@ -1,7 +1,13 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/protocols/schema.py
 """BigQuery schema (``dataset``) capability protocol."""
 
-from typing import Any, Protocol, runtime_checkable, Tuple
+from typing import Protocol, runtime_checkable, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        CreateSchemaStatement,
+        DropSchemaStatement,
+    )
 
 
 @runtime_checkable
@@ -50,10 +56,14 @@ class BigQuerySchemaSupport(Protocol):
         """Whether ``CREATE SCHEMA AUTHORIZATION`` works."""
         ...  # pragma: no cover
 
-    def format_create_schema_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_create_schema_statement(
+        self, expr: "CreateSchemaStatement"
+    ) -> Tuple[str, tuple]:
         """Format ``CREATE SCHEMA`` for the dataset *expr* names."""
         ...  # pragma: no cover
 
-    def format_drop_schema_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_schema_statement(
+        self, expr: "DropSchemaStatement"
+    ) -> Tuple[str, tuple]:
         """Format ``DROP SCHEMA`` for the dataset *expr* names."""
         ...  # pragma: no cover

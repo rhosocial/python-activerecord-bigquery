@@ -11,6 +11,8 @@ if TYPE_CHECKING:
     from rhosocial.activerecord.backend.expression.statements import (
         AddIndex,
         CollationClause,
+        ColumnCommentClause,
+        ColumnNullableConstraint,
         DropIndex,
     )
 
@@ -94,7 +96,9 @@ class BigQueryDDLColumnMixin:
         """
         return True
 
-    def format_column_nullable_constraint(self, expr: Any) -> Tuple[str, tuple]:
+    def format_column_nullable_constraint(
+        self, expr: "ColumnNullableConstraint"
+    ) -> Tuple[str, tuple]:
         """Render an explicitly nullable column as empty text.
 
         BigQuery's ``column_schema`` production admits only ``[NOT NULL]``;
@@ -107,13 +111,14 @@ class BigQueryDDLColumnMixin:
         """
         return "", ()
 
-    def format_column_comment_clause(self, expr: Any) -> Tuple[str, tuple]:
+    def format_column_comment_clause(
+        self, expr: "ColumnCommentClause"
+    ) -> Tuple[str, tuple]:
         """Render a column comment as ``OPTIONS(description='...')``.
 
         Returns the fragment with a leading space so it composes directly
-        after the column definition. Annotated ``Any`` because this formatter is
-        reached from ``CREATE TABLE``'s column loop, where the value is whatever
-        clause class the dialect dispatches on.
+        after the column definition. The node carries the comment text, and
+        the SQL string literal is escaped here rather than at the call site.
         """
         escaped = self.escape_sql_string(expr.comment)
         return f" OPTIONS(description='{escaped}')", ()

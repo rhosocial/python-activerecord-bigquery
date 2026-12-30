@@ -1,7 +1,20 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/protocols/materialized_view.py
 """BigQuery MATERIALIZED VIEW protocol."""
 
-from typing import Any, Protocol, runtime_checkable, Tuple
+from typing import Protocol, runtime_checkable, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        CreateMaterializedViewStatement,
+        DropMaterializedViewStatement,
+    )
+
+    from ..expression.statements.materialized_view import (
+        BigQueryAlterMaterializedViewSetOptionsStatement,
+        BigQueryCreateMaterializedViewReplicaStatement,
+        BigQueryCreateMaterializedViewStatement,
+        BigQueryDropMaterializedViewStatement,
+    )
 
 
 @runtime_checkable
@@ -52,34 +65,38 @@ class BigQueryMaterializedViewSupport(Protocol):
         """Whether ``CREATE MATERIALIZED VIEW ... AS REPLICA OF`` is supported."""
         ...
 
-    def format_create_materialized_view_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_create_materialized_view_statement(
+        self, expr: "CreateMaterializedViewStatement"
+    ) -> Tuple[str, tuple]:
         """Format the core ``CREATE MATERIALIZED VIEW`` statement."""
         ...
 
-    def format_drop_materialized_view_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_drop_materialized_view_statement(
+        self, expr: "DropMaterializedViewStatement"
+    ) -> Tuple[str, tuple]:
         """Format the core ``DROP MATERIALIZED VIEW`` statement."""
         ...
 
     def format_bigquery_create_materialized_view_statement(
-        self, expr: Any
+        self, expr: "BigQueryCreateMaterializedViewStatement"
     ) -> Tuple[str, tuple]:
         """Format ``CREATE [OR REPLACE] MATERIALIZED VIEW [IF NOT EXISTS]``."""
         ...
 
     def format_bigquery_drop_materialized_view_statement(
-        self, expr: Any
+        self, expr: "BigQueryDropMaterializedViewStatement"
     ) -> Tuple[str, tuple]:
         """Format ``DROP MATERIALIZED VIEW [IF EXISTS]``."""
         ...
 
     def format_bigquery_alter_materialized_view_set_options_statement(
-        self, expr: Any
+        self, expr: "BigQueryAlterMaterializedViewSetOptionsStatement"
     ) -> Tuple[str, tuple]:
         """Format ``ALTER MATERIALIZED VIEW [IF EXISTS] ... SET OPTIONS(...)``."""
         ...
 
     def format_bigquery_create_materialized_view_replica_statement(
-        self, expr: Any
+        self, expr: "BigQueryCreateMaterializedViewReplicaStatement"
     ) -> Tuple[str, tuple]:
         """Format ``CREATE MATERIALIZED VIEW replica ... AS REPLICA OF source``."""
         ...

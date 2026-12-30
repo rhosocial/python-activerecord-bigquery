@@ -1,7 +1,12 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/protocols/table_options.py
 """BigQuery table-option DDL protocol."""
 
-from typing import Any, Protocol, runtime_checkable, Tuple
+from typing import Protocol, runtime_checkable, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.statements.table_options import (
+        BigQueryAlterTableSetOptionsStatement,
+    )
 
 
 @runtime_checkable
@@ -23,7 +28,7 @@ class BigQueryTableOptionsSupport(Protocol):
         ...
 
     def format_bigquery_alter_table_set_options_statement(
-        self, expr: Any
+        self, expr: "BigQueryAlterTableSetOptionsStatement"
     ) -> Tuple[str, tuple]:
         """Format ``ALTER TABLE [IF EXISTS] ... SET OPTIONS(...)``."""
         ...

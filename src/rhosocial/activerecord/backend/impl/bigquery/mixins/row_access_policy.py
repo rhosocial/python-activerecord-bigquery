@@ -6,10 +6,17 @@ https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-la
 https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#drop_row_access_policy_statement
 https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#drop_all_row_access_policies_statement
 """
-from typing import Any, Tuple
+from typing import Any, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.statements.row_access_policy import (
+        BigQueryCreateRowAccessPolicyStatement,
+        BigQueryDropAllRowAccessPoliciesStatement,
+        BigQueryDropRowAccessPolicyStatement,
+    )
 
 
 class BigQueryRowAccessPolicyMixin:
@@ -28,7 +35,9 @@ class BigQueryRowAccessPolicyMixin:
             raise UnsupportedFeatureError(self.name, "ROW ACCESS POLICY")
         return True
 
-    def format_bigquery_create_row_access_policy_statement(self, expr) -> Tuple[str, tuple]:
+    def format_bigquery_create_row_access_policy_statement(
+        self, expr: "BigQueryCreateRowAccessPolicyStatement"
+    ) -> Tuple[str, tuple]:
         self.validate_row_access_policy_gate(expr)
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -48,7 +57,9 @@ class BigQueryRowAccessPolicyMixin:
         parts.append(f"FILTER USING ({expr.filter_expression})")
         return " ".join(parts), ()
 
-    def format_bigquery_drop_row_access_policy_statement(self, expr) -> Tuple[str, tuple]:
+    def format_bigquery_drop_row_access_policy_statement(
+        self, expr: "BigQueryDropRowAccessPolicyStatement"
+    ) -> Tuple[str, tuple]:
         self.validate_row_access_policy_gate(expr)
         if not isinstance(expr.table, Table):
             raise TypeError(
@@ -61,7 +72,9 @@ class BigQueryRowAccessPolicyMixin:
         parts.extend([self.format_identifier(expr.policy_name), "ON", table_sql])
         return " ".join(parts), ()
 
-    def format_bigquery_drop_all_row_access_policies_statement(self, expr) -> Tuple[str, tuple]:
+    def format_bigquery_drop_all_row_access_policies_statement(
+        self, expr: "BigQueryDropAllRowAccessPoliciesStatement"
+    ) -> Tuple[str, tuple]:
         self.validate_row_access_policy_gate(expr)
         if not isinstance(expr.table, Table):
             raise TypeError(

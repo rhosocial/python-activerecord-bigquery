@@ -1,7 +1,10 @@
 # src/rhosocial/activerecord/backend/impl/bigquery/protocols/column.py
 """BigQuery column qualification protocol."""
 
-from typing import Any, Protocol, runtime_checkable, Tuple
+from typing import Protocol, runtime_checkable, Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.column_types import Column
 
 
 @runtime_checkable
@@ -32,7 +35,7 @@ class BigQueryColumnQualificationSupport(Protocol):
         """
         ...  # pragma: no cover
 
-    def format_column(self, expr: Any) -> Tuple[str, tuple]:
+    def format_column(self, expr: "Column") -> Tuple[str, tuple]:
         """Format a column reference, qualified by its relation only.
 
         Raises:

@@ -9,9 +9,12 @@ a ``WITH`` binds out of the dataset namespace. The switches lived in
 ``bigquery:capabilities`` -- a catch-all that named no domain; the renderer
 lived in ``namespace.py``, where it resolved to ``bigquery:namespace``.
 """
-from typing import Any, Tuple
+from typing import Any, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import WithStatement
 
 
 class BigQueryCTEMixin:
@@ -53,7 +56,7 @@ class BigQueryCTEMixin:
         """
         return False
 
-    def format_with_statement(self, expr: Any) -> Tuple[str, tuple]:
+    def format_with_statement(self, expr: "WithStatement") -> Tuple[str, tuple]:
         """Render ``WITH`` and keep the names it binds unqualified.
 
         A CTE name is not a dataset relation: qualifying it makes BigQuery look

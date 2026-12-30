@@ -17,7 +17,12 @@ TABLE qualifiers. Two things were folded into it during the dialect refactor:
 The module leaf is spelled as core spells the domain (``ddl_table``), so the
 generic and the proprietary group names agree.
 """
-from typing import Tuple
+from typing import Tuple, TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.statements import (
+        CreateTableStatement,
+    )
 
 
 class BigQueryTableMixin:
@@ -93,7 +98,7 @@ class BigQueryTableMixin:
         """
         return True
 
-    def format_create_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_create_table_statement(self, expr: "CreateTableStatement") -> Tuple[str, tuple]:
         """Render ``CREATE TABLE``, refusing the mutually exclusive header pair.
 
         ``OR REPLACE`` arrives as ``expr.table_options.or_replace``; BigQuery's

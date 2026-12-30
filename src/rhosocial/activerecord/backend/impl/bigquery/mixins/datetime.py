@@ -7,9 +7,15 @@ seven days. They lived in ``dql.py`` until the dialect refactor: that module
 named a query domain but held this domain's members, so they resolved to
 ``bigquery:dql`` and the datetime domain had no group of its own.
 """
-from typing import Tuple
+from typing import Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
+
+if TYPE_CHECKING:  # pragma: no cover
+    from rhosocial.activerecord.backend.expression.functions import (
+        DatetimeDiffExpression,
+        SecondsBetweenExpression,
+    )
 
 
 class BigQueryDateTimeMixin:
@@ -19,7 +25,7 @@ class BigQueryDateTimeMixin:
     #: switches (extract, trunc, interval ...) belong to the shared group.
     __capability_kind__ = "container"
 
-    def format_datetime_diff_expression(self, expr) -> Tuple[str, tuple]:
+    def format_datetime_diff_expression(self, expr: "DatetimeDiffExpression") -> Tuple[str, tuple]:
         """Format ``DATE_DIFF(end, start, part)``.
 
         BigQuery takes its arguments in the opposite order to everyone else --
@@ -68,7 +74,7 @@ class BigQueryDateTimeMixin:
             )
         return self.apply_alias(sql, end_params + start_params, expr)
 
-    def format_seconds_between_expression(self, expr) -> Tuple[str, tuple]:
+    def format_seconds_between_expression(self, expr: "SecondsBetweenExpression") -> Tuple[str, tuple]:
         """Format signed seconds between two instants as ``TIMESTAMP_DIFF``.
 
         The node asks for ``end - start`` in seconds, signed and fractional.

@@ -4,10 +4,15 @@
 Evidence (fetched 2026-12-26):
 https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#create_snapshot_table_statement
 """
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple, TYPE_CHECKING
 
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Table
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..expression.statements.snapshot import (
+        BigQueryCreateSnapshotTableStatement,
+    )
 
 
 class BigQuerySnapshotTableMixin:
@@ -41,7 +46,9 @@ class BigQuerySnapshotTableMixin:
             formatted.append(f"{key} = {literal}")
         return ", ".join(formatted)
 
-    def format_bigquery_create_snapshot_table_statement(self, expr) -> Tuple[str, tuple]:
+    def format_bigquery_create_snapshot_table_statement(
+        self, expr: "BigQueryCreateSnapshotTableStatement"
+    ) -> Tuple[str, tuple]:
         self.validate_snapshot_gate(expr)
         if not isinstance(expr.snapshot, Table):
             raise TypeError(

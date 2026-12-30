@@ -14,7 +14,11 @@ from typing import Any, Dict, List, Tuple
 from rhosocial.activerecord.backend.dialect.exceptions import UnsupportedFeatureError
 from rhosocial.activerecord.backend.expression.objects import Index, Table
 
-from ..expression.statements.search_index import BigQuerySearchIndexColumn
+from ..expression.statements.search_index import (
+    BigQueryCreateSearchIndexStatement,
+    BigQueryDropSearchIndexStatement,
+    BigQuerySearchIndexColumn,
+)
 
 
 class BigQuerySearchIndexMixin:
@@ -63,7 +67,9 @@ class BigQuerySearchIndexMixin:
         )
 
 
-    def format_bigquery_create_search_index_statement(self, expr) -> Tuple[str, tuple]:
+    def format_bigquery_create_search_index_statement(
+        self, expr: "BigQueryCreateSearchIndexStatement"
+    ) -> Tuple[str, tuple]:
         self.validate_search_index_gate(expr)
         if not isinstance(expr.index, Index):
             raise TypeError(
@@ -95,7 +101,9 @@ class BigQuerySearchIndexMixin:
             parts.append(f"OPTIONS({self._format_search_index_options(expr.options)})")
         return " ".join(parts), ()
 
-    def format_bigquery_drop_search_index_statement(self, expr) -> Tuple[str, tuple]:
+    def format_bigquery_drop_search_index_statement(
+        self, expr: "BigQueryDropSearchIndexStatement"
+    ) -> Tuple[str, tuple]:
         self.validate_search_index_gate(expr)
         if not isinstance(expr.index, Index):
             raise TypeError(

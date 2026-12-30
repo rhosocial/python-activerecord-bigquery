@@ -166,7 +166,9 @@ from typing import TYPE_CHECKING, Tuple, Union
 
 if TYPE_CHECKING:  # pragma: no cover
     from rhosocial.activerecord.backend.expression.statements import (
+        AddTableConstraintAction,
         ColumnConstraint,
+        DropTableConstraintAction,
         TableConstraint,
     )
 
@@ -1462,7 +1464,7 @@ class BigQueryConstraintMixin:
         self._require_bigquery_enforcement(expr)
         return super().format_table_constraint(expr)
 
-    def format_add_table_constraint_action(self, expr) -> "Tuple[str, tuple]":
+    def format_add_table_constraint_action(self, expr: "AddTableConstraintAction") -> "Tuple[str, tuple]":
         """Render ``ALTER TABLE ... ADD`` for the one kind BigQuery can add.
 
         BigQuery's only ADD-CONSTRAINT form is
@@ -1501,7 +1503,7 @@ class BigQueryConstraintMixin:
             return "ADD UNKNOWN CONSTRAINT", ()
         return f"ADD {constraint_sql}", tuple(params)
 
-    def format_drop_table_constraint_action(self, expr) -> "Tuple[str, tuple]":
+    def format_drop_table_constraint_action(self, expr: "DropTableConstraintAction") -> "Tuple[str, tuple]":
         """Render ``ALTER TABLE ... DROP CONSTRAINT`` for a named constraint.
 
         BigQuery's only constraint-removal form is
