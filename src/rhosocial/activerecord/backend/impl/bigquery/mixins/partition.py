@@ -458,7 +458,7 @@ class BigQueryPartitionMixin(PartitionMixin):
                     "BigQuery CLUSTER BY must be a non-empty sequence of column "
                     f"names, got {cluster_by!r}"
                 )
-            rendered = []
+            formatted = []
             seen = set()
             for column in cluster_by:
                 if not isinstance(column, str) or not _is_cluster_column(
@@ -472,13 +472,13 @@ class BigQueryPartitionMixin(PartitionMixin):
                 if folded in seen:
                     raise ValueError(f"duplicate BigQuery CLUSTER BY column {name!r}")
                 seen.add(folded)
-                rendered.append(name)
-            if len(rendered) > _MAX_CLUSTER_COLUMNS:
+                formatted.append(name)
+            if len(formatted) > _MAX_CLUSTER_COLUMNS:
                 raise ValueError(
                     f"BigQuery CLUSTER BY accepts at most {_MAX_CLUSTER_COLUMNS} columns, "
-                    f"got {len(rendered)}"
+                    f"got {len(formatted)}"
                 )
-            parts.append(f" CLUSTER BY {', '.join(rendered)}")
+            parts.append(f" CLUSTER BY {', '.join(formatted)}")
 
         if not parts:
             raise ValueError(

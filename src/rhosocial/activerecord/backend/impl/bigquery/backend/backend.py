@@ -646,8 +646,8 @@ class BigQueryBackend(
         return value
 
     @staticmethod
-    def _build_job_config(params: Optional[Tuple]) -> Any:
-        """Build a QueryJobConfig with positional query parameters."""
+    def _create_job_config(params: Optional[Tuple]) -> Any:
+        """Create a QueryJobConfig with positional query parameters."""
         if not params:
             return None
         from google.cloud import bigquery
@@ -762,7 +762,7 @@ class BigQueryBackend(
                 return result
             if not self._connected or self._client is None:
                 self.connect()
-            job_config = self._build_job_config(params)
+            job_config = self._create_job_config(params)
             job = self._client.query(sql, job_config=job_config)
             # Fail fast on job-level errors before fetching results:
             # some backends (e.g. goccy/bigquery-emulator) surface failures as

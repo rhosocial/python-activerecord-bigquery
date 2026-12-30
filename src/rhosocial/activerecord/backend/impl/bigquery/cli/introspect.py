@@ -341,11 +341,11 @@ def get_handler(command_name: str) -> Callable[[argparse.Namespace], None]:
 def handle(args):
     """Handle one introspection subcommand.
 
-    The backend is built from the parsed arguments and handed to the sync or
+    The backend is created from the parsed arguments and handed to the sync or
     the async runner, which runs the question and prints the result.
     """
     provider = create_provider(args.output, ascii_borders=args.rich_ascii)
-    backend = _build_backend(args)
+    backend = _create_backend(args)
 
     if args.is_async:
         asyncio.run(_run_async(args, backend, provider))
@@ -353,7 +353,7 @@ def handle(args):
         _run_sync(args, backend, provider)
 
 
-def _build_backend(args):
+def _create_backend(args):
     """The backend class and config this run talks to."""
     from rhosocial.activerecord.backend.impl.bigquery.backend.async_backend import (
         AsyncBigQueryBackend,

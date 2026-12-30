@@ -413,7 +413,7 @@ def test_status_parser_accepts_the_five_types():
 @pytest.mark.parametrize("status_type", ["config", "performance", "storage", "databases"])
 def test_each_status_type_prints_a_json_list(status_type, monkeypatch, capsys):
     backend = _StubBackend()
-    monkeypatch.setattr(status_cli, "_build_backend", lambda args, is_async: backend)
+    monkeypatch.setattr(status_cli, "_create_backend", lambda args, is_async: backend)
 
     status_cli.handle(_status_args(type=status_type))
 
@@ -424,7 +424,7 @@ def test_each_status_type_prints_a_json_list(status_type, monkeypatch, capsys):
 
 def test_all_type_prints_the_nested_overview(monkeypatch, capsys):
     backend = _StubBackend()
-    monkeypatch.setattr(status_cli, "_build_backend", lambda args, is_async: backend)
+    monkeypatch.setattr(status_cli, "_create_backend", lambda args, is_async: backend)
 
     status_cli.handle(_status_args(type="all"))
 
@@ -437,7 +437,7 @@ def test_all_type_prints_the_nested_overview(monkeypatch, capsys):
 @pytest.mark.parametrize("output_format", ["csv", "tsv"])
 def test_all_type_falls_back_to_json_for_flat_formats(output_format, monkeypatch, capsys):
     backend = _StubBackend()
-    monkeypatch.setattr(status_cli, "_build_backend", lambda args, is_async: backend)
+    monkeypatch.setattr(status_cli, "_create_backend", lambda args, is_async: backend)
 
     status_cli.handle(_status_args(type="all", output=output_format))
 
@@ -448,11 +448,11 @@ def test_all_type_falls_back_to_json_for_flat_formats(output_format, monkeypatch
 def test_status_dispatches_to_the_sync_backend(monkeypatch, capsys):
     calls = []
 
-    def _build(args, is_async):
+    def _create(args, is_async):
         calls.append(is_async)
         return _StubBackend()
 
-    monkeypatch.setattr(status_cli, "_build_backend", _build)
+    monkeypatch.setattr(status_cli, "_create_backend", _create)
     status_cli.handle(_status_args(type="all"))
 
     assert calls == [False]
@@ -462,11 +462,11 @@ def test_status_dispatches_to_the_sync_backend(monkeypatch, capsys):
 def test_status_dispatches_to_the_async_backend(monkeypatch, capsys):
     calls = []
 
-    def _build(args, is_async):
+    def _create(args, is_async):
         calls.append(is_async)
         return _AsyncStubBackend()
 
-    monkeypatch.setattr(status_cli, "_build_backend", _build)
+    monkeypatch.setattr(status_cli, "_create_backend", _create)
     status_cli.handle(_status_args(type="all", is_async=True))
 
     assert calls == [True]

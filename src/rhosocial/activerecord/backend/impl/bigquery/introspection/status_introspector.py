@@ -477,7 +477,7 @@ class BigQueryStatusIntrospectorMixin:
             ),
         }
 
-    def _build_overview(
+    def _create_overview(
         self,
         configuration: List[StatusItem],
         performance: List[StatusItem],
@@ -529,7 +529,7 @@ class BigQueryStatusIntrospector(BigQueryStatusIntrospectorMixin, AbstractStatus
 
     def get_overview(self) -> ServerOverview:
         """Return the complete BigQuery status overview."""
-        return self._build_overview(
+        return self._create_overview(
             configuration=self.list_configuration(),
             performance=self.list_performance_metrics(),
             storage=self.get_storage_info(),
@@ -637,7 +637,7 @@ class AsyncBigQueryStatusIntrospector(
 
     async def get_overview(self) -> ServerOverview:
         """Return the complete BigQuery status overview."""
-        return self._build_overview(
+        return self._create_overview(
             configuration=await self.list_configuration(),
             performance=await self.list_performance_metrics(),
             storage=await self.get_storage_info(),

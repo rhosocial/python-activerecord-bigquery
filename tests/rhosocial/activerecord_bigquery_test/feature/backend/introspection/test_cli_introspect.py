@@ -1,7 +1,7 @@
 # tests/rhosocial/activerecord_bigquery_test/feature/backend/introspection/test_cli_introspect.py
 """CLI dispatch with a mocked backend: every subcommand, every format.
 
-No connection. ``_build_backend`` -- the one place the CLI constructs a
+No connection. ``_create_backend`` -- the one place the CLI constructs a
 real backend -- is replaced with a stand-in whose introspector answers
 canned objects, so what these tests measure is the CLI's own work: parsing
 the subcommand and its options, wiring them onto the introspector call,
@@ -215,12 +215,12 @@ def built(monkeypatch):
     """Patch the CLI's one construction site to the fake backend."""
     constructed = []
 
-    def _fake_build_backend(args):
+    def _fake_create_backend(args):
         backend = _FakeBackend()
         constructed.append(backend)
         return backend
 
-    monkeypatch.setattr(cli_introspect, "_build_backend", _fake_build_backend)
+    monkeypatch.setattr(cli_introspect, "_create_backend", _fake_create_backend)
     return constructed
 
 
@@ -551,7 +551,7 @@ def test_a_value_error_from_the_introspector_exits_non_zero(built, capsys, monke
         )
 
     backend.introspector.list_tables = _exploding_list_tables
-    monkeypatch.setattr(cli_introspect, "_build_backend", lambda args: backend)
+    monkeypatch.setattr(cli_introspect, "_create_backend", lambda args: backend)
 
     with pytest.raises(SystemExit) as exc_info:
         _run(["tables", "-o", "json"])
@@ -587,7 +587,7 @@ def test_tables_as_json_async(built, capsys, monkeypatch):
 
     backend = _AsyncFakeBackend()
     backend.introspector = _AsyncIntrospector()
-    monkeypatch.setattr(cli_introspect, "_build_backend", lambda args: backend)
+    monkeypatch.setattr(cli_introspect, "_create_backend", lambda args: backend)
 
     _run(["tables", "--use-async", "--dataset", "my_dataset", "-o", "json"])
     payload = json.loads(capsys.readouterr().out)

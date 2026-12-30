@@ -303,7 +303,7 @@ class BigQueryRangeAdapter(RangeAdapterBase):
     ``STRING`` column instead (target ``str``).
 
     Execution-layer caveat: this backend binds DML values as positional query
-    parameters (``BigQueryBackend._build_job_config``), which turns a ``dict``
+    parameters (``BigQueryBackend._create_job_config``), which turns a ``dict``
     into a STRUCT parameter. A write to an actual ``RANGE`` column therefore
     needs a ``google.cloud.bigquery.RangeQueryParameter`` at the execution
     layer; the mapping produced here is the client's row / load-job

@@ -76,10 +76,10 @@ def faked_backend(monkeypatch):
     """Patch the CLI's one construction site to the fake backend."""
     backend = _FakeBackend()
 
-    def _fake_build_backend(args):
+    def _fake_create_backend(args):
         return backend
 
-    monkeypatch.setattr(cli_introspect, "_build_backend", _fake_build_backend)
+    monkeypatch.setattr(cli_introspect, "_create_backend", _fake_create_backend)
     return backend
 
 

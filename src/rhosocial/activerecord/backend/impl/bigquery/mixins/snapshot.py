@@ -29,7 +29,7 @@ class BigQuerySnapshotTableMixin:
     def _format_snapshot_options(self, options: Dict[str, Any]) -> str:
         if not options:
             return ""
-        rendered: List[str] = []
+        formatted: List[str] = []
         for name, value in options.items():
             key = str(name)
             if isinstance(value, bool):
@@ -38,8 +38,8 @@ class BigQuerySnapshotTableMixin:
                 literal = f"'{self.escape_sql_string(value)}'"
             else:
                 literal = str(value)
-            rendered.append(f"{key} = {literal}")
-        return ", ".join(rendered)
+            formatted.append(f"{key} = {literal}")
+        return ", ".join(formatted)
 
     def format_bigquery_create_snapshot_table_statement(self, expr) -> Tuple[str, tuple]:
         self.validate_snapshot_gate(expr)

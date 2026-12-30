@@ -336,7 +336,7 @@ class AsyncBigQueryBackend(
                 return result
             if not self._connected or self._client is None:
                 await self.connect()
-            job_config = BigQueryBackend._build_job_config(params)
+            job_config = BigQueryBackend._create_job_config(params)
             job = self._client.query(sql, job_config=job_config)
             # Fail fast on job-level errors (see sync backend for rationale).
             if job.errors:

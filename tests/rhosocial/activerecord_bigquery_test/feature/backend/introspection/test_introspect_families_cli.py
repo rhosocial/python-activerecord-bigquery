@@ -259,7 +259,7 @@ class _AsyncBackendStub(_BackendStub):
 
 def _run_sync(monkeypatch, introspector, args, gate_open: bool = False) -> None:
     backend = _BackendStub(introspector)
-    monkeypatch.setattr(introspect_cli, "_build_backend", lambda _args: backend)
+    monkeypatch.setattr(introspect_cli, "_create_backend", lambda _args: backend)
     if gate_open:
         # The branch is asserted without the project's answer: the gate is
         # what refuses these families, and it is tested on its own below.
@@ -269,7 +269,7 @@ def _run_sync(monkeypatch, introspector, args, gate_open: bool = False) -> None:
 
 def _run_async(monkeypatch, introspector, args, gate_open: bool = False) -> None:
     backend = _AsyncBackendStub(introspector)
-    monkeypatch.setattr(introspect_cli, "_build_backend", lambda _args: backend)
+    monkeypatch.setattr(introspect_cli, "_create_backend", lambda _args: backend)
     if gate_open:
         monkeypatch.setattr(introspect_cli, "_require_capability", lambda *a: None)
     introspect_cli.handle(args)

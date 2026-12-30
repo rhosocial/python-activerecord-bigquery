@@ -282,9 +282,9 @@ class BigQueryMaterializedViewMixin:
         if cluster_by:
             cols = ", ".join(str(column) for column in cluster_by)
             parts.append(f"CLUSTER BY {cols}")
-        rendered_options = self._format_materialized_view_options(options)
-        if rendered_options:
-            parts.append(f"OPTIONS({rendered_options})")
+        formatted_options = self._format_materialized_view_options(options)
+        if formatted_options:
+            parts.append(f"OPTIONS({formatted_options})")
 
         query_sql, query_params = self._materialized_view_query_sql(expr)
         parts.append(f"AS {query_sql}")
@@ -387,10 +387,10 @@ class BigQueryMaterializedViewMixin:
         return query.to_sql()
 
     def _format_materialized_view_options(self, options: Any) -> str:
-        """Render ``OPTIONS(...)`` entries using documented option names."""
+        """Format ``OPTIONS(...)`` entries using documented option names."""
         if not options:
             return ""
-        rendered = []
+        formatted = []
         for name, value in options.items():
             option = resolve_materialized_view_option(name)
             key = option.value if option is not None else str(name)
@@ -401,5 +401,5 @@ class BigQueryMaterializedViewMixin:
                 literal = f"'{self.escape_sql_string(value)}'"
             else:
                 literal = str(value)
-            rendered.append(f"{key} = {literal}")
-        return ", ".join(rendered)
+            formatted.append(f"{key} = {literal}")
+        return ", ".join(formatted)

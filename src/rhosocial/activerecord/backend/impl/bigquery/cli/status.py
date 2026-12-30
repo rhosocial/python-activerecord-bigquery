@@ -105,8 +105,8 @@ def handle(args):
         _handle_status_sync(args, provider)
 
 
-def _build_backend(args, is_async):
-    """Build the sync or async BigQuery backend from the parsed arguments."""
+def _create_backend(args, is_async):
+    """Create the sync or async BigQuery backend from the parsed arguments."""
     from rhosocial.activerecord.backend.impl.bigquery.backend.async_backend import (
         AsyncBigQueryBackend,
     )
@@ -121,7 +121,7 @@ def _build_backend(args, is_async):
 
 def _handle_status_sync(args, provider):
     """Handle the status subcommand synchronously."""
-    backend = _build_backend(args, is_async=False)
+    backend = _create_backend(args, is_async=False)
 
     try:
         backend.connect()
@@ -168,7 +168,7 @@ def _handle_status_sync(args, provider):
 
 async def _handle_status_async(args, provider):
     """Handle the status subcommand asynchronously."""
-    backend = _build_backend(args, is_async=True)
+    backend = _create_backend(args, is_async=True)
 
     try:
         await backend.connect()
@@ -285,8 +285,8 @@ def _format_size(size_bytes) -> str:
     return f"{size:.1f} PB"
 
 
-def _render_value(value) -> str:
-    """Render a status value the way the rich report shows it."""
+def _format_value(value) -> str:
+    """Format a status value the way the rich report shows it."""
     return "N/A" if value is None else str(value)
 
 
@@ -323,7 +323,7 @@ def _display_status_rich(status, verbose: int = 0):
             config_table.add_column("Readonly")
 
         for item in config_items:
-            row = [item.name, _render_value(item.value)]
+            row = [item.name, _format_value(item.value)]
             if verbose >= 1:
                 row.extend([item.description or "", "Yes" if item.is_readonly else "No"])
             config_table.add_row(*row)
@@ -344,7 +344,7 @@ def _display_status_rich(status, verbose: int = 0):
             performance_table.add_column("Unit")
 
         for item in performance_items:
-            row = [item.name, _render_value(item.value)]
+            row = [item.name, _format_value(item.value)]
             if verbose >= 1:
                 row.append(item.unit or "")
             performance_table.add_row(*row)

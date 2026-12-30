@@ -57,20 +57,6 @@ class BigQueryQualifiedNameMixin:
         """
         return Table(self.dialect, table, schema_name=schema_name)
 
-    def _render_relation(self, table: str, schema_name: Optional[str]) -> str:
-        """Render a relation for a statement this backend assembles itself.
-
-        Args:
-            table: The relation's own name.
-            schema_name: The dataset, or ``None`` for the connection default.
-
-        Returns:
-            The rendered ``dataset.table``, or ``table`` when no dataset was
-            given and the connection default applies.
-        """
-        qualified_sql, _params = self._relation_object(table, schema_name).to_sql()
-        return qualified_sql
-
     def _next_pk_expression(
         self, table: str, schema_name: Optional[str], pk_column: str
     ) -> QueryStatement:

@@ -36,7 +36,7 @@ class BigQuerySearchIndexMixin:
     def _format_search_index_options(self, options: Dict[str, Any]) -> str:
         if not options:
             return ""
-        rendered: List[str] = []
+        formatted: List[str] = []
         for name, value in options.items():
             key = str(name)
             if isinstance(value, bool):
@@ -45,8 +45,8 @@ class BigQuerySearchIndexMixin:
                 literal = f"'{self.escape_sql_string(value)}'"
             else:
                 literal = str(value)
-            rendered.append(f"{key} = {literal}")
-        return ", ".join(rendered)
+            formatted.append(f"{key} = {literal}")
+        return ", ".join(formatted)
 
     def _format_search_index_column_spec(self, column: Any) -> str:
         if isinstance(column, BigQuerySearchIndexColumn):
