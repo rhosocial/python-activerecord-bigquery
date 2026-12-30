@@ -22,7 +22,7 @@ from rhosocial.activerecord.backend.expression.value_types import TextValue
 from rhosocial.activerecord.backend.expression import (
     LikePredicate,
     UpperFunction,
-    build_json_path,
+    create_json_path,
 )
 from rhosocial.activerecord.backend.expression import functions as string_functions
 
@@ -205,5 +205,5 @@ def test_concat_includes_the_receiver(dialect, name):
 
 def test_json_path_builder_is_untouched():
     """The integer-index rule is a separate concern and must not regress."""
-    assert build_json_path("tags", 0) == "$.tags[0]"
-    assert build_json_path("tags", "0") == "$.tags.0"
+    assert create_json_path("tags", 0) == "$.tags[0]"
+    assert create_json_path("tags", "0") == "$.tags.0"
