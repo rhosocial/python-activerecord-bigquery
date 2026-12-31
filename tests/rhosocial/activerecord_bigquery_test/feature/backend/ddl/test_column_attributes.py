@@ -35,9 +35,9 @@ def _column(dialect, attrs):
 def _identity(dialect, **options):
     """Build the expression-layer clause a hand-built column must carry.
 
-    AR-layer ``IdentityAttribute`` objects are translated by the deriver
-    (``base.derivation``) before they reach ``ColumnDefinition.attributes``;
-    the dialect renderer only accepts expression-layer clauses.
+    AR-layer ``IdentityAttribute`` objects are translated before they reach
+    ``ColumnDefinition.attributes``; the dialect renderer only accepts
+    expression-layer clauses.
     """
     return IdentityClause(dialect, **options)
 

@@ -309,9 +309,9 @@ class BigQueryDialect(
     # ColumnAttributeMixin owns core's singular format_column_attribute after
     # the DDL-column refactor. BigQuery's BigQueryDDLColumnMixin overrides it
     # and calls super() for the non-collation case, so the base implementation
-    # must sit after it in the MRO. AR-layer attributes are translated by the
-    # deriver (base.derivation) before reaching the dialect; the deprecated
-    # translate_ar_attribute is no longer part of this path.
+    # must sit after it in the MRO. AR-layer attributes are translated before
+    # reaching the dialect; the deprecated translate_ar_attribute is no longer
+    # part of this path.
     DDLColumnMixin, ColumnAttributeMixin, DataTypeMixin,
     TransactionControlMixin, CollationMixin,
     # LPAD/RPAD/REPEAT are the three of the four string nodes BigQuery spells
