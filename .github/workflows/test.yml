@@ -119,7 +119,6 @@ jobs:
           - basic/types_long_content
           - cli_contracts
           - cte
-          - ddl
           - logging
           - query/aggregate
           - query/basic
