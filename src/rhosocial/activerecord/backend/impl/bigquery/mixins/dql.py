@@ -19,11 +19,11 @@ if TYPE_CHECKING:
 
 
 class BigQueryDQLMixin:
+    """BigQuery query-shaping answers and the column formatter."""
+
     def supports_having_without_group_by(self) -> bool:
         """BigQuery allows HAVING without GROUP BY (the whole result is one group)."""
         return True
-
-    """BigQuery query-shaping answers and the column formatter."""
 
     #: No group-level master gate: each member probe answers its own question.
     __capability_gate__ = False
